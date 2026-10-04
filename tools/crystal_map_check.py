@@ -88,27 +88,21 @@ def check_zones(path: Path, otbm_zone_ids: set[int]) -> int:
     return len(defined)
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("map", type=Path)
-    parser.add_argument("--checker", type=Path, required=True, help="crystal_map_check.exe built from tests/crystal_map_check.cpp")
-    args = parser.parse_args()
-
-    result = subprocess.run([str(args.checker), str(args.map)], capture_output=True, text=True)
+def analyze(map_path: Path, checker: Path, quiet: bool = False) -> dict[str, str] | None:
+    """Returns every key=value count from the OTBM summary and the XML checks, or None if the OTBM fails."""
+    result = subprocess.run([str(checker), str(map_path)], capture_output=True, text=True)
     lines = result.stdout.strip().splitlines()
-    for line in lines[:-1] if result.returncode == 0 else lines:
-        print(line)
     if result.returncode != 0:
-        print(f"OTBM: {result.stdout.strip() or result.stderr.strip()}")
-        return 1
+        print(result.stdout.strip() or result.stderr.strip())
+        return None
     info = json.loads(lines[-1])
 
-    world = args.map.parent
+    world = map_path.parent
     files = {
         "monster_file": lambda p: f"monsters={check_spawns(p, 'monsters', 'monster')}",
         "npc_file": lambda p: f"npcs={check_spawns(p, 'npcs', 'npc')}",
-        "house_file": lambda p: f"houses={check_houses(p, set(info['house_ids']))}",
-        "zone_file": lambda p: f"zones={check_zones(p, set(info['zone_ids']))}",
+        "house_file": lambda p: f"houses_xml={check_houses(p, set(info['house_ids']))}",
+        "zone_file": lambda p: f"zones_xml={check_zones(p, set(info['zone_ids']))}",
     }
     summary = []
     for key, check in files.items():
@@ -121,7 +115,34 @@ def main() -> int:
             errors.append(f"{key.replace('_', ' ')} '{name}' does not exist next to the map")
             continue
         summary.append(check(path))
-    print("XML " + " ".join(summary))
+    summary_lines = lines[:-1] + ["XML " + " ".join(summary)]
+    if not quiet:
+        print("\n".join(summary_lines))
+    return dict(token.split("=", 1) for line in summary_lines for token in line.split() if "=" in token)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("map", type=Path)
+    parser.add_argument("--checker", type=Path, required=True, help="crystal_map_check.exe built from tests/crystal_map_check.cpp")
+    parser.add_argument("--compare", type=Path, help="reference map (e.g. the original); every count must match")
+    args = parser.parse_args()
+
+    stats = analyze(args.map, args.checker)
+    if stats is None:
+        print("RESULT: FAIL")
+        return 1
+
+    if args.compare:
+        own_errors, own_warnings = len(errors), len(warnings)
+        reference = analyze(args.compare, args.checker, quiet=True)
+        del errors[own_errors:], warnings[own_warnings:]
+        if reference is None:
+            errors.append(f"reference map {args.compare} does not load")
+        else:
+            for key in sorted(reference.keys() | stats.keys()):
+                if key not in ("version", "size", "items_version", "descriptions") and reference.get(key) != stats.get(key):
+                    errors.append(f"round-trip mismatch: {key}={stats.get(key)} (reference {reference.get(key)})")
 
     for message in warnings[:20]:
         print(f"warning: {message}")

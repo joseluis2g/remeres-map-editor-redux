@@ -183,6 +183,18 @@ namespace {
 		std::set<uint16_t> zoneIds;
 	};
 
+	// The server stops reading attributes at an unknown id and later fails with "Could not end node.";
+	// remembering the id makes that failure actionable.
+	int lastUnknownItemAttr = -1;
+
+	std::string endNodeError(int x, int y, int z) {
+		std::string message = std::format("[x:{}, y:{}, z:{}] Could not end node.", x, y, z);
+		if (lastUnknownItemAttr >= 0) {
+			message += std::format(" (unsupported item attribute {})", lastUnknownItemAttr);
+		}
+		return message;
+	}
+
 	void parseItemNode(FileStream& s, Summary& sum, int x, int y, int z) {
 		if (s.isProp(NODE_END)) {
 			s.back();
@@ -190,7 +202,8 @@ namespace {
 		}
 		bool end = false;
 		while (!end) {
-			switch (s.getU8()) {
+			const uint8_t attr = s.getU8();
+			switch (attr) {
 				case OTBM_ATTR_DEPOT_ID: s.getU16(); break;
 				case OTBM_ATTR_HOUSEDOORID: s.getU8(); break;
 				case OTBM_ATTR_TELE_DEST:
@@ -205,6 +218,9 @@ namespace {
 				case OTBM_ATTR_TEXT: sum.texts += !s.getString().empty(); break;
 				case OTBM_ATTR_DESC: s.getString(); break;
 				default:
+					if (attr != NODE_START && attr != NODE_END) {
+						lastUnknownItemAttr = attr;
+					}
 					s.back();
 					end = true;
 					break;
@@ -218,7 +234,7 @@ namespace {
 			++sum.containerItems;
 			parseItemNode(s, sum, x, y, z);
 			if (!s.endNode()) {
-				throw LoadError(std::format("[x:{}, y:{}, z:{}] Could not end node.", x, y, z));
+				throw LoadError(endNodeError(x, y, z));
 			}
 		}
 	}
@@ -274,11 +290,11 @@ namespace {
 							throw LoadError(std::format("[x:{}, y:{}, z:{}] Could not read item/zone node.", x, y, z));
 					}
 					if (!s.endNode()) {
-						throw LoadError(std::format("[x:{}, y:{}, z:{}] Could not end node.", x, y, z));
+						throw LoadError(endNodeError(x, y, z));
 					}
 				}
 				if (!s.endNode()) {
-					throw LoadError(std::format("[x:{}, y:{}, z:{}] Could not end node.", x, y, z));
+					throw LoadError(endNodeError(x, y, z));
 				}
 			}
 			if (!s.endNode()) {
@@ -437,7 +453,7 @@ int main(int argc, char** argv) {
 			const auto it = sum.files.find(attr);
 			return it == sum.files.end() ? std::string("null") : "\"" + jsonEscape(it->second) + "\"";
 		};
-		std::cout << std::format("OK version={} size={}x{} items={}.{} descriptions={}\n", sum.version, sum.width, sum.height, sum.itemsMajor, sum.itemsMinor, sum.descriptions);
+		std::cout << std::format("OK version={} size={}x{} items_version={}.{} descriptions={}\n", sum.version, sum.width, sum.height, sum.itemsMajor, sum.itemsMinor, sum.descriptions);
 		std::cout << std::format("tile_areas={} tiles={} house_tiles={} houses={} items={} (in containers {})\n", sum.tileAreas, sum.tiles, sum.houseTiles, sum.houseIds.size(), sum.items, sum.containerItems);
 		std::cout << std::format("action_ids={} unique_ids={} texts={} zone_refs={} zones={} towns={} waypoints={}\n", sum.actionIds, sum.uniqueIds, sum.texts, sum.zoneRefs, sum.zoneIds.size(), sum.towns, sum.waypoints);
 		std::cout << std::format(R"({{"monster_file":{},"npc_file":{},"house_file":{},"zone_file":{},"house_ids":{},"zone_ids":{}}})", file(OTBM_ATTR_EXT_SPAWN_MONSTER_FILE), file(OTBM_ATTR_EXT_SPAWN_NPC_FILE), file(OTBM_ATTR_EXT_HOUSE_FILE), file(OTBM_ATTR_EXT_ZONE_FILE), jsonList(sum.houseIds), jsonList(sum.zoneIds)) << "\n";
