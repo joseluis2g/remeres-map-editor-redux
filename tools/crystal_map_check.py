@@ -18,6 +18,9 @@ from pathlib import Path
 errors: list[str] = []
 warnings: list[str] = []
 
+# Counts that depend on how the editor lays out the file, not on map content
+LAYOUT_KEYS = ("version", "size", "items_version", "descriptions", "tile_areas", "empty_tiles")
+
 
 def load_root(path: Path, expected: str):
     try:
@@ -141,7 +144,7 @@ def main() -> int:
             errors.append(f"reference map {args.compare} does not load")
         else:
             for key in sorted(reference.keys() | stats.keys()):
-                if key not in ("version", "size", "items_version", "descriptions") and reference.get(key) != stats.get(key):
+                if key not in LAYOUT_KEYS and reference.get(key) != stats.get(key):
                     errors.append(f"round-trip mismatch: {key}={stats.get(key)} (reference {reference.get(key)})")
 
     for message in warnings[:20]:

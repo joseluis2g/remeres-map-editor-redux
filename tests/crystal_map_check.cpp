@@ -177,7 +177,7 @@ namespace {
 	struct Summary {
 		uint32_t version = 0, width = 0, height = 0, itemsMajor = 0, itemsMinor = 0;
 		std::map<uint8_t, std::string> files;
-		size_t descriptions = 0, tileAreas = 0, tiles = 0, houseTiles = 0, items = 0, containerItems = 0;
+		size_t descriptions = 0, tileAreas = 0, tiles = 0, emptyTiles = 0, houseTiles = 0, items = 0, containerItems = 0;
 		size_t actionIds = 0, uniqueIds = 0, texts = 0, zoneRefs = 0, towns = 0, waypoints = 0;
 		std::set<uint32_t> houseIds;
 		std::set<uint16_t> zoneIds;
@@ -254,21 +254,24 @@ namespace {
 				const int x = baseX + s.getU8();
 				const int y = baseY + s.getU8();
 				const int z = baseZ;
-				++sum.tiles;
+				// A plain tile without flags, items or zones does nothing on the server, and editors drop it on save
+				bool empty = tileType == OTBM_TILE;
 
 				if (tileType == OTBM_HOUSETILE) {
 					++sum.houseTiles;
 					sum.houseIds.insert(s.getU32());
 				}
-				if (s.isProp(OTBM_ATTR_TILE_FLAGS)) {
-					s.getU32();
+				if (s.isProp(OTBM_ATTR_TILE_FLAGS) && s.getU32() != 0) {
+					empty = false;
 				}
 				if (s.isProp(OTBM_ATTR_ITEM)) {
 					s.getU16();
 					++sum.items;
+					empty = false;
 				}
 
 				while (s.startNode()) {
+					empty = false;
 					switch (s.getU8()) {
 						case OTBM_ITEM:
 							s.getU16();
@@ -296,6 +299,7 @@ namespace {
 				if (!s.endNode()) {
 					throw LoadError(endNodeError(x, y, z));
 				}
+				++(empty ? sum.emptyTiles : sum.tiles);
 			}
 			if (!s.endNode()) {
 				throw LoadError("Could not end node.");
@@ -454,7 +458,7 @@ int main(int argc, char** argv) {
 			return it == sum.files.end() ? std::string("null") : "\"" + jsonEscape(it->second) + "\"";
 		};
 		std::cout << std::format("OK version={} size={}x{} items_version={}.{} descriptions={}\n", sum.version, sum.width, sum.height, sum.itemsMajor, sum.itemsMinor, sum.descriptions);
-		std::cout << std::format("tile_areas={} tiles={} house_tiles={} houses={} items={} (in containers {})\n", sum.tileAreas, sum.tiles, sum.houseTiles, sum.houseIds.size(), sum.items, sum.containerItems);
+		std::cout << std::format("tile_areas={} tiles={} empty_tiles={} house_tiles={} houses={} items={} (in containers {})\n", sum.tileAreas, sum.tiles, sum.emptyTiles, sum.houseTiles, sum.houseIds.size(), sum.items, sum.containerItems);
 		std::cout << std::format("action_ids={} unique_ids={} texts={} zone_refs={} zones={} towns={} waypoints={}\n", sum.actionIds, sum.uniqueIds, sum.texts, sum.zoneRefs, sum.zoneIds.size(), sum.towns, sum.waypoints);
 		std::cout << std::format(R"({{"monster_file":{},"npc_file":{},"house_file":{},"zone_file":{},"house_ids":{},"zone_ids":{}}})", file(OTBM_ATTR_EXT_SPAWN_MONSTER_FILE), file(OTBM_ATTR_EXT_SPAWN_NPC_FILE), file(OTBM_ATTR_EXT_HOUSE_FILE), file(OTBM_ATTR_EXT_ZONE_FILE), jsonList(sum.houseIds), jsonList(sum.zoneIds)) << "\n";
 		return 0;
