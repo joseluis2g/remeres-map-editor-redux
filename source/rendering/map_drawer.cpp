@@ -209,7 +209,7 @@ void MapDrawer::Draw(const InteractionRenderState& interaction) {
 	sprite_batch.end(*atlas);
 	primitive_renderer.flush();
 
-	if (options.isDrawLight()) {
+	if (options.isDrawLight() && view.zoom <= rme::rendering::kZoomLODCutoff) {
 		DrawLight();
 	}
 
@@ -222,7 +222,7 @@ void MapDrawer::Draw(const InteractionRenderState& interaction) {
 	brush_overlay_drawer.draw(sprite_batch, interaction.brush_drag_state, &item_drawer, &sprite_drawer, &creature_drawer, view, options, editor, *atlas, ctx);
 	selection_drawer.draw(primitive_renderer, view, options);
 
-	if (options.show_grid) {
+	if (options.show_grid && view.zoom <= rme::rendering::kSpawnLODDetailThreshold) {
 		DrawGrid(original_bounds, *atlas);
 	}
 	if (options.show_ingame_box) {

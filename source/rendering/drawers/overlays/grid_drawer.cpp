@@ -4,10 +4,14 @@
 
 #include "rendering/core/render_view.h"
 #include "rendering/core/drawing_options.h"
+#include "rendering/drawers/overlays/zone_overlay_drawer.h"
 #include "app/definitions.h"
 
 void GridDrawer::DrawGrid(SpriteBatch& sprite_batch, const RenderView& view, const DrawingOptions& options, const ViewBounds& bounds, const AtlasManager& atlas) {
 	if (!options.show_grid) {
+		return;
+	}
+	if (view.zoom > rme::rendering::kSpawnLODDetailThreshold) {
 		return;
 	}
 
