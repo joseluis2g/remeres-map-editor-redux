@@ -70,6 +70,10 @@ void CreatureNameDrawer::draw(NVGcontext* vg, const RenderView& view) {
 		}
 	};
 	static thread_local std::unordered_map<std::string, CachedMetrics, StringHash, std::equal_to<>> s_metrics_cache;
+	// Stable per-spawnTime text store: each distinct value is formatted once and the
+	// owning string lives in this node-based map (references stay valid on rehash),
+	// so per-frame work per creature is two hash lookups with zero allocations.
+	static thread_local std::unordered_map<int, std::string> s_timer_text_cache;
 
 	struct VisibleLabel {
 		float x;
@@ -77,7 +81,7 @@ void CreatureNameDrawer::draw(NVGcontext* vg, const RenderView& view) {
 		float width;
 		float height;
 		std::string_view text;
-		std::string dynamic_text;
+		std::string_view timer_text;
 	};
 	static thread_local std::vector<VisibleLabel> visible_labels;
 	visible_labels.clear();
@@ -133,38 +137,45 @@ void CreatureNameDrawer::draw(NVGcontext* vg, const RenderView& view) {
 			.width = textWidth,
 			.height = textHeight,
 			.text = lookup_key,
-			.dynamic_text = {}
+			.timer_text = {}
 		});
 
-		// Spawn time badge placed in bottom-right corner of creature tile
-		if (label.creature && !label.creature->isNpc() && label.creature->getSpawnTime() > 0) {
-			std::string formatted = std::format("{}s", label.creature->getSpawnTime());
-			auto it_t = s_metrics_cache.find(formatted);
-			float tw = 0.0f;
-			float th = 0.0f;
-			if (it_t != s_metrics_cache.end()) {
-				tw = it_t->second.width;
-				th = it_t->second.height;
-			} else {
-				float tb[4];
-				nvgTextBounds(vg, 0, 0, formatted.c_str(), nullptr, tb);
-				tw = tb[2] - tb[0];
-				th = tb[3] - tb[1];
-				s_metrics_cache.emplace(formatted, CachedMetrics{ tw, th });
-			}
-
-			const float timerX = screen_x + tile_size_screen - tw * 0.5f - paddingX - 1.0f;
-			const float timerY = screen_y + tile_size_screen - 1.0f;
-
-			visible_labels.push_back(VisibleLabel {
-				.x = timerX,
-				.y = timerY,
-				.width = tw,
-				.height = th,
-				.text = {},
-				.dynamic_text = std::move(formatted)
-			});
+		// Spawn time badge placed in bottom-right corner of creature tile.
+	// The "Ns" text is formatted once per distinct spawn time and cached in stable
+	// storage; the label below only holds a view, so this is allocation-free per frame.
+	if (label.creature && !label.creature->isNpc() && label.creature->getSpawnTime() > 0) {
+		const int spawn_time = label.creature->getSpawnTime();
+		auto timer_it = s_timer_text_cache.find(spawn_time);
+		if (timer_it == s_timer_text_cache.end()) {
+			timer_it = s_timer_text_cache.emplace(spawn_time, std::format("{}s", spawn_time)).first;
 		}
+		const std::string_view formatted(timer_it->second);
+		auto it_t = s_metrics_cache.find(formatted);
+		float tw = 0.0f;
+		float th = 0.0f;
+		if (it_t != s_metrics_cache.end()) {
+			tw = it_t->second.width;
+			th = it_t->second.height;
+		} else {
+			float tb[4];
+			nvgTextBounds(vg, 0, 0, formatted.data(), formatted.data() + formatted.size(), tb);
+			tw = tb[2] - tb[0];
+			th = tb[3] - tb[1];
+			s_metrics_cache.emplace(std::string(formatted), CachedMetrics{ tw, th });
+		}
+
+		const float timerX = screen_x + tile_size_screen - tw * 0.5f - paddingX - 1.0f;
+		const float timerY = screen_y + tile_size_screen - 1.0f;
+
+		visible_labels.push_back(VisibleLabel {
+			.x = timerX,
+			.y = timerY,
+			.width = tw,
+			.height = th,
+			.text = {},
+			.timer_text = formatted
+		});
+	}
 	}
 
 	if (visible_labels.empty()) {
@@ -182,7 +193,7 @@ void CreatureNameDrawer::draw(NVGcontext* vg, const RenderView& view) {
 	// Pass 2: Draw all text labels with single color state
 	nvgFillColor(vg, nvgRGBA(255, 255, 255, 255));
 	for (const auto& vl : visible_labels) {
-		std::string_view sv = vl.dynamic_text.empty() ? vl.text : std::string_view(vl.dynamic_text);
+		std::string_view sv = vl.timer_text.empty() ? vl.text : vl.timer_text;
 		nvgText(vg, vl.x, vl.y - paddingY, sv.data(), sv.data() + sv.size());
 	}
 }
