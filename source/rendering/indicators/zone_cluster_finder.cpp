@@ -23,6 +23,27 @@ inline constexpr std::array<ZoneTypeConfig, 4> ZONE_TYPES = {{
 
 inline constexpr std::array<std::pair<int, int>, 4> DIRS = {{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}};
 
+// FNV-1a over the cluster inputs. O(visible tiles) hashing replaces the double
+// BFS plus distance transform whenever the viewport content is unchanged.
+[[nodiscard]] uint64_t hashClusterInputs(int z, const ViewBounds& bounds, std::span<const VisibleZoneTile> tiles) noexcept {
+	uint64_t h = 1469598103934665603ULL;
+	auto mix = [&](uint64_t v) noexcept {
+		h ^= v;
+		h *= 1099511628211ULL;
+	};
+	mix(static_cast<uint64_t>(static_cast<uint32_t>(z)));
+	mix(static_cast<uint64_t>(static_cast<uint32_t>(bounds.start_x)));
+	mix(static_cast<uint64_t>(static_cast<uint32_t>(bounds.start_y)));
+	mix(static_cast<uint64_t>(static_cast<uint32_t>(bounds.end_x)));
+	mix(static_cast<uint64_t>(static_cast<uint32_t>(bounds.end_y)));
+	mix(static_cast<uint64_t>(tiles.size()));
+	for (const auto& t : tiles) {
+		mix((static_cast<uint64_t>(static_cast<uint32_t>(t.x)) << 32) | static_cast<uint32_t>(t.y));
+		mix(static_cast<uint64_t>(t.flags));
+	}
+	return h;
+}
+
 } // namespace
 
 const std::vector<ZoneClusterBadge>& ZoneClusterFinder::findClusters(
@@ -30,7 +51,17 @@ const std::vector<ZoneClusterBadge>& ZoneClusterFinder::findClusters(
 	const ViewBounds& bounds,
 	std::span<const VisibleZoneTile> visible_tiles
 ) {
+	const uint64_t input_hash = hashClusterInputs(z, bounds, visible_tiles);
+	if (has_cache_ && last_z_ == z && last_bounds_ == bounds && last_input_hash_ == input_hash) {
+		return visible_badges_result_;
+	}
+
 	visible_badges_result_.clear();
+	last_z_ = z;
+	last_bounds_ = bounds;
+	last_input_hash_ = input_hash;
+	has_cache_ = true;
+
 	if (visible_tiles.empty()) {
 		return visible_badges_result_;
 	}

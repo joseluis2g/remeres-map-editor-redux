@@ -68,10 +68,21 @@ public:
 		return visible_badges_result_;
 	}
 
-private:
+	// Viewport-gated recomputation: clusters only change when the floor, the
+	// viewport bounds, or the visible tile contents change, so a matching key
+	// reuses the previous badges instead of running the double BFS again.
+	void invalidateCache() noexcept {
+		has_cache_ = false;
+	}
+
+ private:
 	std::vector<uint8_t> tile_grid_;
 	std::vector<uint8_t> visited_grid_;
 	std::vector<ZoneClusterBadge> visible_badges_result_;
+	int last_z_ = -1;
+	ViewBounds last_bounds_{};
+	uint64_t last_input_hash_ = 0;
+	bool has_cache_ = false;
 
 	// Reusable scratch buffers for DOD cache locality and zero heap allocations per frame
 	std::vector<std::pair<int, int>> cluster_tiles_;
