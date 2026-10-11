@@ -7,6 +7,7 @@
 #include "game/house.h"
 #include <nanovg.h>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <unordered_map>
 #include <format>
@@ -23,44 +24,82 @@ struct CachedMetrics {
 	float height = 0.0f;
 };
 
-enum class MarkerLabelType {
-	Waypoint,
-	Town,
-	HouseActive,
-	HouseInactive
-};
+// FNV-1a over marker names. Tile edits already bump the change tracker, but
+// house/waypoint/town renames only touch names, so they are hashed explicitly.
+inline constexpr uint64_t kFnvOffset = 1469598103934665603ULL;
+inline constexpr uint64_t kFnvPrime = 1099511628211ULL;
 
-struct VisibleMarkerLabel {
-	float x;
-	float y;
-	float width;
-	float height;
-	std::string text;
-	MarkerLabelType type;
-};
+inline void fnvMix(uint64_t& h, uint64_t v) noexcept {
+	h ^= v;
+	h *= kFnvPrime;
+}
+
+inline void fnvMixStr(uint64_t& h, std::string_view s) noexcept {
+	for (const char c : s) {
+		h ^= static_cast<uint64_t>(static_cast<unsigned char>(c));
+		h *= kFnvPrime;
+	}
+}
 
 } // namespace
 
 MarkerLabelDrawer::MarkerLabelDrawer() = default;
 MarkerLabelDrawer::~MarkerLabelDrawer() = default;
 
-void MarkerLabelDrawer::draw(NVGcontext* vg, const Map& map, const RenderView& view, const DrawingOptions& options) {
-	if (!vg || options.ingame) {
-		return;
+MarkerLabelDrawer::CacheKey MarkerLabelDrawer::makeKey(const Map& map, const RenderView& view, const DrawingOptions& options) {
+	CacheKey key{};
+	key.tracker_gen = map.getChangeTracker().getGeneration();
+	key.map_gen = map.getGeneration();
+	key.houses_n = map.houses.count();
+	key.waypoints_n = map.waypoints.size();
+	key.towns_n = map.towns.count();
+
+	uint64_t h = kFnvOffset;
+	for (const auto& [house_id, house_ptr] : map.houses) {
+		if (!house_ptr) {
+			continue;
+		}
+		fnvMix(h, static_cast<uint64_t>(house_id));
+		fnvMixStr(h, house_ptr->name);
 	}
+	for (const auto& [wp_name, wp_ptr] : map.waypoints) {
+		if (!wp_ptr) {
+			continue;
+		}
+		fnvMixStr(h, wp_ptr->name);
+	}
+	for (const auto& [town_id, town_ptr] : map.towns) {
+		if (!town_ptr) {
+			continue;
+		}
+		fnvMix(h, static_cast<uint64_t>(town_id));
+		fnvMixStr(h, town_ptr->getName());
+	}
+	key.names_hash = h;
+
+	key.floor = view.floor;
+	key.scroll_x = view.view_scroll_x;
+	key.scroll_y = view.view_scroll_y;
+	key.screensize_x = view.screensize_x;
+	key.screensize_y = view.screensize_y;
+	key.camera_x = view.camera_pos.x;
+	key.camera_y = view.camera_pos.y;
+	key.camera_z = view.camera_pos.z;
+	key.zoom = view.zoom;
+	key.show_wp = options.show_waypoints;
+	key.show_towns = options.show_towns;
+	key.show_houses = options.show_houses;
+	key.current_house_id = options.current_house_id;
+	key.ingame = options.ingame;
+	return key;
+}
+
+void MarkerLabelDrawer::collect(NVGcontext* vg, const Map& map, const RenderView& view, const DrawingOptions& options, std::vector<VisibleMarkerLabel>& visible_labels) {
+	visible_labels.clear();
 
 	const bool show_wp = options.show_waypoints;
 	const bool show_towns = options.show_towns;
 	const bool show_houses = options.show_houses;
-	if (!show_wp && !show_towns && !show_houses) {
-		return;
-	}
-
-	// Beyond LOD threshold (when zoomed out beyond 10% zoom, text is sub-legible)
-	if (view.zoom > 10.0f) {
-		return;
-	}
-
 	const float inv_zoom = 1.0f / view.zoom;
 	const float tile_size_screen = 32.0f * inv_zoom;
 	const float screen_max_x = static_cast<float>(view.screensize_x) + 64.0f;
@@ -76,8 +115,6 @@ void MarkerLabelDrawer::draw(NVGcontext* vg, const Map& map, const RenderView& v
 	nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_BOTTOM);
 
 	static thread_local std::unordered_map<std::string, CachedMetrics> s_metrics_cache;
-	static thread_local std::vector<VisibleMarkerLabel> visible_labels;
-	visible_labels.clear();
 
 	auto getMetrics = [&](const std::string& str) -> CachedMetrics {
 		auto it = s_metrics_cache.find(str);
@@ -300,6 +337,38 @@ void MarkerLabelDrawer::draw(NVGcontext* vg, const Map& map, const RenderView& v
 			});
 		}
 	}
+}
+
+void MarkerLabelDrawer::draw(NVGcontext* vg, const Map& map, const RenderView& view, const DrawingOptions& options) {
+	if (!vg || options.ingame) {
+		return;
+	}
+	const bool show_wp = options.show_waypoints;
+	const bool show_towns = options.show_towns;
+	const bool show_houses = options.show_houses;
+	if (!show_wp && !show_towns && !show_houses) {
+		return;
+	}
+	// Beyond LOD threshold (when zoomed out beyond 10% zoom, text is sub-legible)
+	if (view.zoom > 10.0f) {
+		return;
+	}
+	const CacheKey key = makeKey(map, view, options);
+	if (!has_cache_ || !(last_key_ == key)) {
+		collect(vg, map, view, options, cached_labels_);
+		last_key_ = key;
+		has_cache_ = true;
+	}
+	const std::vector<VisibleMarkerLabel>& visible_labels = cached_labels_;
+	constexpr float fontSize = 16.5f;
+	constexpr float paddingX = 7.5f;
+	constexpr float paddingY = 3.0f;
+	constexpr float cornerRadius = 4.0f;
+	// Font state is set every frame: other NanoVG drawers change it, and a cache
+	// hit skips the collection pass where it was previously established.
+	nvgFontSize(vg, fontSize);
+	nvgFontFace(vg, "sans");
+	nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_BOTTOM);
 
 	if (visible_labels.empty()) {
 		return;
