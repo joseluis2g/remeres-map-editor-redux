@@ -28,6 +28,8 @@ struct ViewBounds {
 	int start_y = 0;
 	int end_x = 0;
 	int end_y = 0;
+
+	constexpr bool operator==(const ViewBounds& other) const noexcept = default;
 };
 
 struct RenderView {
