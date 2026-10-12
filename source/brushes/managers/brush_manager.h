@@ -81,6 +81,14 @@ public:
 		return creature_default_weight;
 	}
 
+	// Spawn density percentage for area distribution on Place Spawn (0 = plain radius spawn)
+	void SetSpawnDensity(int density) {
+		spawn_density = std::clamp(density, 0, 100);
+	}
+	[[nodiscard]] int GetSpawnDensity() const {
+		return spawn_density;
+	}
+
 	void SetLightIntensity(int v) {
 		light_intensity = v;
 	}
@@ -164,6 +172,7 @@ private:
 	int brush_variation;
 	int creature_spawntime;
 	int creature_default_weight = 0;
+	int spawn_density = 0;
 
 	void UpdateDoodadPreview();
 	void NotifyBrushSizeChanged();

@@ -237,6 +237,9 @@ public:
 	int GetDefaultCreatureWeight() const;
 	void SetDefaultCreatureWeight(int weight);
 
+	int GetSpawnDensity() const;
+	void SetSpawnDensity(int density);
+
 	void SetLightIntensity(int v);
 	int GetLightIntensity() const;
 

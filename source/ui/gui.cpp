@@ -427,6 +427,12 @@ int GUI::GetDefaultCreatureWeight() const {
 void GUI::SetDefaultCreatureWeight(int weight) {
 	g_brush_manager.SetDefaultCreatureWeight(weight);
 }
+int GUI::GetSpawnDensity() const {
+	return g_brush_manager.GetSpawnDensity();
+}
+void GUI::SetSpawnDensity(int density) {
+	g_brush_manager.SetSpawnDensity(density);
+}
 void GUI::SetLightIntensity(int v) {
 	g_brush_manager.SetLightIntensity(std::clamp(v, 0, 255));
 	g_settings.notifyObservers(Config::SHOW_LIGHTS);
