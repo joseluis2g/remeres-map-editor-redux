@@ -55,6 +55,7 @@ private:
 	[[nodiscard]] bool HasLockDoorsControl() const;
 	[[nodiscard]] bool HasSpawnControls() const;
 	[[nodiscard]] bool HasWeightControl() const;
+	[[nodiscard]] bool HasDensityControl() const;
 	[[nodiscard]] Brush* GetSelectedCreatureBrush() const;
 	[[nodiscard]] std::vector<Brush*> GetDefaultTools() const;
 	[[nodiscard]] wxBitmap CreateToolBitmap(const ToolButtonEntry& entry) const;
@@ -73,6 +74,7 @@ private:
 	void OnSpawnTimeChanged(wxSpinEvent& event);
 	void OnSpawnSizeChanged(wxSpinEvent& event);
 	void OnWeightChanged(wxSpinEvent& event);
+	void OnDensityChanged(wxSpinEvent& event);
 
 	Brush* active_brush = nullptr;
 	bool mutating_ui = false;
@@ -85,6 +87,7 @@ private:
 	wxPanel* thickness_panel = nullptr;
 	wxPanel* spawn_time_panel = nullptr;
 	wxPanel* weight_panel = nullptr;
+	wxPanel* density_panel = nullptr;
 	wxCheckBox* place_spawn_with_creature_checkbox = nullptr;
 	wxPanel* spawn_size_panel = nullptr;
 
@@ -105,6 +108,8 @@ private:
 	wxSpinCtrl* spawn_size_spin = nullptr;
 	wxStaticText* weight_label = nullptr;
 	wxSpinCtrl* weight_spin = nullptr;
+	wxStaticText* density_label = nullptr;
+	wxSpinCtrl* density_spin = nullptr;
 
 	std::vector<ToolButtonEntry> tool_buttons;
 };

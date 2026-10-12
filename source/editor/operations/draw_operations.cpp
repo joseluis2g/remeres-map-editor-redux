@@ -18,14 +18,62 @@
 #include "brushes/carpet/carpet_brush.h"
 #include "brushes/table/table_brush.h"
 #include "brushes/creature/creature_brush.h"
+#include "brushes/creature/monster_brush.h"
 #include "brushes/spawn/spawn_brush.h"
 #include "brushes/door/door_brush.h"
+#include "palette/palette_window.h"
 #include "map/map.h"
 #include "map/tile.h"
 #include "map/tile_operations.h"
 #include "app/settings.h"
 
+#include <algorithm>
+#include <cmath>
+#include <random>
+
 namespace {
+
+	// Spreads monsters over the spawn radius for Place Spawn with density > 0.
+	// Each placed creature becomes its own Change inside the caller's Action,
+	// so one Ctrl+Z reverts the whole distribution.
+	void distributeSpawnMonsters(Editor& editor, const Position& center, int size, MonsterBrush* monster_brush, int density, Action* action) {
+		const int side = size * 2 + 1;
+		const int to_spawn = static_cast<int>(std::ceil(side * side * (density / 100.0)));
+		if (to_spawn <= 0 || !monster_brush || !action) {
+			return;
+		}
+		std::vector<Position> candidates;
+		candidates.reserve(static_cast<size_t>(side * side));
+		for (int dx = -size; dx <= size; ++dx) {
+			for (int dy = -size; dy <= size; ++dy) {
+				const Position pos(center.x + dx, center.y + dy, center.z);
+				if (!pos.isValid()) {
+					continue;
+				}
+				Tile* tile = editor.map.getTile(pos);
+				if (!tile || !tile->hasGround() || tile->isBlocking() || tile->creature) {
+					continue;
+				}
+				candidates.push_back(pos);
+			}
+		}
+		if (candidates.empty()) {
+			return;
+		}
+		std::mt19937 rng(std::random_device {}());
+		std::ranges::shuffle(candidates, rng);
+		int dummy = 0;
+		const size_t count = std::min(candidates.size(), static_cast<size_t>(to_spawn));
+		for (size_t i = 0; i < count; ++i) {
+			Tile* tile = editor.map.getTile(candidates[i]);
+			if (!tile) {
+				continue;
+			}
+			std::unique_ptr<Tile> new_tile = TileOperations::deepCopy(tile, editor.map);
+			monster_brush->draw(&editor.map, new_tile.get(), &dummy);
+			action->addChange(std::make_unique<Change>(std::move(new_tile)));
+		}
+	}
 
 	void drawDoodad(Editor& editor, DoodadBrush* brush, Position offset, bool alt, bool dodraw) {
 		std::unique_ptr<BatchAction> batch = editor.actionQueue->createBatch(ACTION_DRAW);
@@ -370,6 +418,20 @@ void DrawOperations::draw(Editor& editor, Position offset, bool alt, bool dodraw
 			brush->undraw(&editor.map, new_tile.get());
 		}
 		action->addChange(std::make_unique<Change>(std::move(new_tile)));
+		if (dodraw && brush->is<SpawnBrush>() && editor.map.getVersion().otbm == MAP_OTBM_5) {
+			// Place Spawn with density: spread monsters over the radius.
+			// Monsters only (like Crystal); NPCs are placed one by one.
+			const int density = g_gui.GetSpawnDensity();
+			if (density > 0) {
+				Brush* selected = nullptr;
+				if (PaletteWindow* palette = g_gui.GetPalette()) {
+					selected = palette->GetSelectedCreatureBrush();
+				}
+				if (selected && selected->is<MonsterBrush>()) {
+					distributeSpawnMonsters(editor, offset, std::max(1, param), selected->as<MonsterBrush>(), density, action.get());
+				}
+			}
+		}
 		batch->addAndCommitAction(std::move(action));
 		editor.addBatch(std::move(batch), 2);
 	}

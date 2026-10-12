@@ -199,6 +199,25 @@ void ToolOptionsSurface::BuildUi() {
 	weight_panel->SetSizer(weight_row);
 	other_sizer->Add(weight_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(6));
 
+	density_panel = newd wxPanel(other_sizer->GetStaticBox(), wxID_ANY);
+	auto* density_row = newd wxBoxSizer(wxHORIZONTAL);
+	density_label = newd wxStaticText(density_panel, wxID_ANY, "Spawn density %");
+	density_row->Add(density_label, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(8));
+	density_spin = newd wxSpinCtrl(
+		density_panel,
+		wxID_ANY,
+		wxEmptyString,
+		wxDefaultPosition,
+		FromDIP(wxSize(72, 20)),
+		wxSP_ARROW_KEYS,
+		0,
+		100,
+		g_gui.GetSpawnDensity()
+	);
+	density_row->Add(density_spin, 0, wxALIGN_CENTER_VERTICAL);
+	density_panel->SetSizer(density_row);
+	other_sizer->Add(density_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(6));
+
 	preview_border_checkbox = newd wxCheckBox(other_sizer->GetStaticBox(), wxID_ANY, "Preview Border");
 	lock_doors_checkbox = newd wxCheckBox(other_sizer->GetStaticBox(), wxID_ANY, "Lock Doors (Shift)");
 	other_sizer->Add(preview_border_checkbox, 0, wxEXPAND | wxALL, FromDIP(6));
@@ -218,6 +237,7 @@ void ToolOptionsSurface::BuildUi() {
 	spawn_time_spin->Bind(wxEVT_SPINCTRL, &ToolOptionsSurface::OnSpawnTimeChanged, this);
 	spawn_size_spin->Bind(wxEVT_SPINCTRL, &ToolOptionsSurface::OnSpawnSizeChanged, this);
 	weight_spin->Bind(wxEVT_SPINCTRL, &ToolOptionsSurface::OnWeightChanged, this);
+	density_spin->Bind(wxEVT_SPINCTRL, &ToolOptionsSurface::OnDensityChanged, this);
 }
 
 void ToolOptionsSurface::SetActiveBrush(Brush* brush) {
@@ -355,6 +375,9 @@ void ToolOptionsSurface::RefreshFromState() {
 	if (weight_spin) {
 		weight_spin->SetValue(g_gui.GetDefaultCreatureWeight());
 	}
+	if (density_spin) {
+		density_spin->SetValue(g_gui.GetSpawnDensity());
+	}
 	UpdateSizeLabels();
 	UpdateModeButtons();
 	thickness_value->SetLabel(std::format("{}%", thickness_slider->GetValue()));
@@ -373,7 +396,8 @@ void ToolOptionsSurface::UpdateSectionVisibility() {
 	const bool show_lock_doors = HasLockDoorsControl();
 	const bool show_spawn_controls = HasSpawnControls();
 	const bool show_weight = HasWeightControl();
-	const bool show_other = show_thickness || show_preview_border || show_lock_doors || show_spawn_controls || show_weight;
+	const bool show_density = HasDensityControl();
+	const bool show_other = show_thickness || show_preview_border || show_lock_doors || show_spawn_controls || show_weight || show_density;
 
 	main_sizer->Show(main_tools_sizer, show_tools, true);
 	main_sizer->Show(size_sizer, show_size, true);
@@ -384,6 +408,7 @@ void ToolOptionsSurface::UpdateSectionVisibility() {
 	DetachWindowIfPresent(other_sizer, place_spawn_with_creature_checkbox);
 	DetachWindowIfPresent(other_sizer, spawn_size_panel);
 	DetachWindowIfPresent(other_sizer, weight_panel);
+	DetachWindowIfPresent(other_sizer, density_panel);
 	DetachWindowIfPresent(other_sizer, preview_border_checkbox);
 	DetachWindowIfPresent(other_sizer, lock_doors_checkbox);
 
@@ -395,6 +420,9 @@ void ToolOptionsSurface::UpdateSectionVisibility() {
 		AddWindowToSizer(other_sizer, spawn_size_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(6));
 		if (show_weight) {
 			AddWindowToSizer(other_sizer, weight_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(6));
+		}
+		if (show_density) {
+			AddWindowToSizer(other_sizer, density_panel, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(6));
 		}
 		AddWindowToSizer(other_sizer, place_spawn_with_creature_checkbox, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, FromDIP(6));
 	}
@@ -490,6 +518,13 @@ bool ToolOptionsSurface::HasSpawnControls() const {
 
 bool ToolOptionsSurface::HasWeightControl() const {
 	if (!active_brush || !active_brush->is<MonsterBrush>()) {
+		return false;
+	}
+	return g_gui.IsEditorOpen() && g_gui.GetCurrentMap().getVersion().otbm == MAP_OTBM_5;
+}
+
+bool ToolOptionsSurface::HasDensityControl() const {
+	if (!active_brush || !active_brush->is<SpawnBrush>()) {
 		return false;
 	}
 	return g_gui.IsEditorOpen() && g_gui.GetCurrentMap().getVersion().otbm == MAP_OTBM_5;
@@ -769,4 +804,12 @@ void ToolOptionsSurface::OnWeightChanged(wxSpinEvent& event) {
 	}
 
 	g_gui.SetDefaultCreatureWeight(event.GetPosition());
+}
+
+void ToolOptionsSurface::OnDensityChanged(wxSpinEvent& event) {
+	if (IsMutatingUi()) {
+		return;
+	}
+
+	g_gui.SetSpawnDensity(event.GetPosition());
 }
