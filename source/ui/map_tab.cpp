@@ -24,6 +24,7 @@
 #include "ui/map_tab.h"
 #include "editor/editor_tabs.h"
 #include "rendering/ui/map_display.h"
+#include "editor/persistence/map_view_position_store.h"
 
 #include <spdlog/spdlog.h>
 
@@ -56,6 +57,10 @@ MapTab::MapTab(const MapTab* other) :
 
 MapTab::~MapTab() {
 	spdlog::info("MapTab destroying [Tab={}] (Owner count: {})", (void*)this, iref->owner_count);
+	// Remember where the user was working so the next session returns there.
+	if (Editor* editor = iref->session.editor) {
+		g_map_view_positions.setLast(editor->map.getFilename(), GetScreenCenterPosition());
+	}
 	iref->owner_count--;
 	if (iref->owner_count <= 0) {
 		spdlog::info("MapTab destroying editor [Editor={}]", (void*)iref->session.editor);

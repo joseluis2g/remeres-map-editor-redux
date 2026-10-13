@@ -12,6 +12,7 @@
 #include "editor/editor.h"
 #include "editor/editor_factory.h"
 #include "editor/action_queue.h"
+#include "editor/persistence/map_view_position_store.h"
 #include "ui/dialog_util.h"
 #include "ui/welcome_dialog.h"
 #include "app/application.h"
@@ -193,12 +194,7 @@ bool EditorManager::SaveCurrentMap(FileName fileName, bool showdialog) {
 			}
 
 			if (success) {
-				const std::string& path = editor->map.getFilename();
-				const Position& position = mapTab->GetScreenCenterPosition();
-				std::ostringstream stream;
-				stream << position;
-				g_settings.setString(Config::RECENT_EDITED_MAP_PATH, path);
-				g_settings.setString(Config::RECENT_EDITED_MAP_POSITION, stream.str());
+				g_map_view_positions.setLast(editor->map.getFilename(), mapTab->GetScreenCenterPosition());
 			}
 
 			g_status.UpdateTitle();
@@ -389,15 +385,13 @@ bool EditorManager::LoadMap(const FileName& fileName, const MapLoadOptions& load
 	g_gui.FitViewToMap(mapTab);
 	g_gui.root->UpdateMenubar();
 
-	std::string path = g_settings.getString(Config::RECENT_EDITED_MAP_PATH);
-	if (!path.empty()) {
-		FileName file(path);
-		if (file == fileName) {
-			std::istringstream stream(g_settings.getString(Config::RECENT_EDITED_MAP_POSITION));
-			Position position;
-			stream >> position;
-			mapTab->SetScreenCenterPosition(position);
-		}
+	// Return to where the user was working last session, otherwise fall back to the
+	// map's editor-only start position. If neither exists the view stays fitted.
+	const std::string& map_path = mapTab->GetMap()->getFilename();
+	if (const auto last_position = g_map_view_positions.getLast(map_path)) {
+		mapTab->SetScreenCenterPosition(*last_position);
+	} else if (const auto start_position = g_map_view_positions.getStart(map_path)) {
+		mapTab->SetScreenCenterPosition(*start_position);
 	}
 
 	mapTab->GetView()->ResetMinimapViewportToCurrentView();
