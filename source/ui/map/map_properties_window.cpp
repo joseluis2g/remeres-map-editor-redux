@@ -8,6 +8,8 @@
 #include "ui/dialog_util.h"
 #include "ui/map_tab.h"
 #include "util/image_manager.h"
+#include "ui/positionctrl.h"
+#include "editor/persistence/map_view_position_store.h"
 
 namespace {
 	MapVersionID indexToMapVersion(int selection) noexcept {
@@ -153,6 +155,34 @@ MapPropertiesWindow::MapPropertiesWindow(wxWindow* parent, MapTab* view, Editor&
 	);
 	zone_filename_ctrl->SetToolTip("External zone XML file, OTBM 5 maps (Canary / Crystal Server) only");
 
+	// Editor-only map start position, stored beside the editor config (never in the .otbm).
+	const std::string start_map_path = map.getFilename();
+	const std::optional<Position> stored_start = start_map_path.empty() ? std::nullopt : g_map_view_positions.getStart(start_map_path);
+
+	grid_sizer->Add(
+		start_position_check = newd wxCheckBox(this, wxID_ANY, "Start Position")
+	);
+	{
+		wxSizer* subsizer = newd wxBoxSizer(wxHORIZONTAL);
+		const Position start = stored_start.value_or(Position(0, 0, 0));
+		start_position_ctrl = newd PositionCtrl(this, "Point", start.x, start.y, start.z);
+		subsizer->Add(start_position_ctrl, wxSizerFlags(1).Expand());
+
+		wxButton* use_current_view = newd wxButton(this, wxID_ANY, "Use current view");
+		use_current_view->SetToolTip("Set the start position to the current view center");
+		use_current_view->Bind(wxEVT_BUTTON, &MapPropertiesWindow::OnClickUseCurrentView, this);
+		subsizer->Add(use_current_view, wxSizerFlags(0).Center());
+
+		grid_sizer->Add(subsizer, 1, wxEXPAND);
+	}
+	start_position_check->SetValue(stored_start.has_value());
+	if (start_map_path.empty()) {
+		start_position_check->Enable(false);
+		start_position_check->SetToolTip("Save the map first to store a start position.");
+	} else {
+		start_position_check->SetToolTip("Editor-only reference point for the map, stored locally by the editor (not inside the .otbm).");
+	}
+
 	topsizer->Add(grid_sizer, wxSizerFlags(1).Expand().Border(wxALL, 20));
 
 	wxSizer* subsizer = newd wxBoxSizer(wxHORIZONTAL);
@@ -186,6 +216,11 @@ MapPropertiesWindow::MapPropertiesWindow(wxWindow* parent, MapTab* view, Editor&
 	version_choice->Bind(wxEVT_CHOICE, &MapPropertiesWindow::OnChangeVersion, this);
 	okBtn->Bind(wxEVT_BUTTON, &MapPropertiesWindow::OnClickOK, this);
 	cancelBtn->Bind(wxEVT_BUTTON, &MapPropertiesWindow::OnClickCancel, this);
+
+	start_position_ctrl->Enable(start_position_check->GetValue());
+	start_position_check->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+		start_position_ctrl->Enable(start_position_check->GetValue());
+	});
 
 	SetIcons(IMAGE_MANAGER.GetIconBundle(ICON_GEAR));
 }
@@ -337,6 +372,12 @@ void MapPropertiesWindow::OnClickOK(wxCommandEvent& WXUNUSED(event)) {
 	map.setWaypointFilename(nstr(waypoint_filename_ctrl->GetValue()));
 	map.setZoneFilename(zone_fn);
 
+	if (start_position_check->GetValue()) {
+		g_map_view_positions.setStart(map.getFilename(), start_position_ctrl->GetPosition());
+	} else {
+		g_map_view_positions.clearStart(map.getFilename());
+	}
+
 	const auto new_compression = (compression_choice->GetSelection() == 1) ? OtbmCompression::Gzip : OtbmCompression::None;
 	if (new_compression != map.getCompression()) {
 		map.setCompression(new_compression);
@@ -359,6 +400,15 @@ void MapPropertiesWindow::OnClickOK(wxCommandEvent& WXUNUSED(event)) {
 void MapPropertiesWindow::OnClickCancel(wxCommandEvent& WXUNUSED(event)) {
 	// Just close this window
 	EndModal(1);
+}
+
+void MapPropertiesWindow::OnClickUseCurrentView(wxCommandEvent& WXUNUSED(event)) {
+	if (!view) {
+		return;
+	}
+	start_position_check->SetValue(true);
+	start_position_ctrl->Enable(true);
+	start_position_ctrl->SetPosition(view->GetScreenCenterPosition());
 }
 
 MapPropertiesWindow::~MapPropertiesWindow() = default;

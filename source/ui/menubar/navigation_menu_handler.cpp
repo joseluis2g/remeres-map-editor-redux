@@ -10,8 +10,11 @@
 #include "app/preferences.h"
 #include "ui/result_window.h"
 #include "editor/operations/search_operations.h"
+#include "editor/persistence/map_view_position_store.h"
+#include "map/map.h"
 
 #include <algorithm>
+#include <optional>
 
 namespace {
 	[[nodiscard]] uint32_t searchResultsLimit() {
@@ -143,6 +146,21 @@ void NavigationMenuHandler::OnGotoPosition(wxCommandEvent& WXUNUSED(event)) {
 	// Display dialog, it also controls the actual jump
 	GotoPositionDialog dlg(frame, *g_gui.GetCurrentEditor());
 	dlg.ShowModal();
+}
+
+void NavigationMenuHandler::OnGotoStartPosition(wxCommandEvent& WXUNUSED(event)) {
+	MapTab* mapTab = g_gui.GetCurrentMapTab();
+	if (!mapTab) {
+		return;
+	}
+
+	const Map* map = mapTab->GetMap();
+	if (!map) {
+		return;
+	}
+	if (const std::optional<Position> start = g_map_view_positions.getStart(map->getFilename())) {
+		mapTab->SetScreenCenterPosition(*start);
+	}
 }
 
 void NavigationMenuHandler::OnJumpToBrush(wxCommandEvent& WXUNUSED(event)) {

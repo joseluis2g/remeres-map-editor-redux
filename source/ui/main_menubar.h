@@ -72,6 +72,7 @@ namespace MenuBar {
 		RANDOMIZE_MAP,
 		GOTO_PREVIOUS_POSITION,
 		GOTO_POSITION,
+		GOTO_START_POSITION,
 		JUMP_TO_BRUSH,
 		JUMP_TO_ITEM_BRUSH,
 		CLEAR_INVALID_HOUSES,
@@ -254,6 +255,7 @@ public:
 
 	void OnGotoPreviousPosition(wxCommandEvent& event);
 	void OnGotoPosition(wxCommandEvent& event);
+	void OnGotoStartPosition(wxCommandEvent& event);
 	void OnJumpToBrush(wxCommandEvent& event);
 	void OnJumpToItemBrush(wxCommandEvent& event);
 

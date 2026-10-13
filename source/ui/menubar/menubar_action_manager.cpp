@@ -8,6 +8,7 @@
 #include "app/preferences.h"
 #include "ui/managers/recent_files_manager.h"
 #include "util/image_manager.h"
+#include "editor/persistence/map_view_position_store.h"
 
 void MenuBarActionManager::RegisterActions(MainMenuBar* mb, std::unordered_map<std::string, std::unique_ptr<MenuBar::Action>>& actions) {
 	using namespace MenuBar;
@@ -68,6 +69,7 @@ void MenuBarActionManager::RegisterActions(MainMenuBar* mb, std::unordered_map<s
 	MAKE_ACTION_ICON(RANDOMIZE_MAP, wxITEM_NORMAL, ICON_SHUFFLE, OnRandomizeMap);
 	MAKE_ACTION_ICON(GOTO_PREVIOUS_POSITION, wxITEM_NORMAL, ICON_ARROW_LEFT, OnGotoPreviousPosition);
 	MAKE_ACTION_ICON(GOTO_POSITION, wxITEM_NORMAL, ICON_LOCATION, OnGotoPosition);
+	MAKE_ACTION_ICON(GOTO_START_POSITION, wxITEM_NORMAL, ICON_LOCATION, OnGotoStartPosition);
 	MAKE_ACTION_ICON(JUMP_TO_BRUSH, wxITEM_NORMAL, ICON_PAINTBRUSH, OnJumpToBrush);
 	MAKE_ACTION_ICON(JUMP_TO_ITEM_BRUSH, wxITEM_NORMAL, ICON_PAINTBRUSH, OnJumpToItemBrush);
 
@@ -244,6 +246,7 @@ void MenuBarActionManager::UpdateState(MainMenuBar* mb) {
 
 	mb->EnableItem(GOTO_PREVIOUS_POSITION, has_map);
 	mb->EnableItem(GOTO_POSITION, has_map);
+	mb->EnableItem(GOTO_START_POSITION, has_map && g_map_view_positions.getStart(editor->map.getFilename()).has_value());
 	mb->EnableItem(JUMP_TO_BRUSH, loaded);
 	mb->EnableItem(JUMP_TO_ITEM_BRUSH, loaded);
 

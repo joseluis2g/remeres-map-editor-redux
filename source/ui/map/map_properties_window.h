@@ -7,6 +7,7 @@
 
 class MapTab;
 class Editor;
+class PositionCtrl;
 
 class MapPropertiesWindow : public wxDialog {
 public:
@@ -17,6 +18,7 @@ public:
 
 	void OnClickOK(wxCommandEvent&);
 	void OnClickCancel(wxCommandEvent&);
+	void OnClickUseCurrentView(wxCommandEvent&);
 
 protected:
 	void UpdateProtocolList();
@@ -40,6 +42,8 @@ protected:
 	wxTextCtrl* waypoint_filename_ctrl;
 	wxStaticText* zone_label;
 	wxTextCtrl* zone_filename_ctrl;
+	wxCheckBox* start_position_check;
+	PositionCtrl* start_position_ctrl;
 };
 
 #endif

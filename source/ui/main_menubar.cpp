@@ -408,6 +408,10 @@ void MainMenuBar::OnGotoPosition(wxCommandEvent& event) {
 	navigationMenuHandler->OnGotoPosition(event);
 }
 
+void MainMenuBar::OnGotoStartPosition(wxCommandEvent& event) {
+	navigationMenuHandler->OnGotoStartPosition(event);
+}
+
 void MainMenuBar::OnMapRemoveItems(wxCommandEvent& event) {
 	mapActionsHandler->OnMapRemoveItems(event);
 }
@@ -468,6 +472,9 @@ void MainMenuBar::OnMapProperties(wxCommandEvent& WXUNUSED(event)) {
 		g_gui.CloseAllEditors();
 	}
 	properties->Destroy();
+	if (g_gui.root) {
+		g_gui.root->UpdateMenubar();
+	}
 }
 
 void MainMenuBar::OnToolbars(wxCommandEvent& event) {
