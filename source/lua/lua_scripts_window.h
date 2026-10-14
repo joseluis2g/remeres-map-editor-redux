@@ -53,6 +53,7 @@ private:
 	void SelectScriptById(const std::string& uniqueId);
 	std::optional<size_t> GetSelectedScriptIndex() const;
 	void RunSelectedScript();
+	void RunScriptByIndex(size_t index);
 	void DisableSelectedScript();
 	void RemoveSelectedScript();
 	void OpenSelectedScript();

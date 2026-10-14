@@ -18,7 +18,7 @@ public:
 	void OnScriptsOpenFolder(wxCommandEvent& event);
 	void OnScriptsReload(wxCommandEvent& event);
 	void OnScriptsManager(wxCommandEvent& event);
-	void OnScriptExecute(wxCommandEvent& event);
+	void OnScriptToggle(wxCommandEvent& event);
 	void OnShowOverlayToggle(wxCommandEvent& event);
 
 	void LoadScriptsMenu(wxMenu* menu);

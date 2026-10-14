@@ -27,7 +27,7 @@ void ClearDynamicItems(wxMenu* menu, size_t staticCount) {
 ScriptMenuHandler::ScriptMenuHandler(MainFrame* frame) : m_frame(frame) {
 	// Connect dynamic events
 	for (int i = SCRIPTS_FIRST; i <= SCRIPTS_LAST; ++i) {
-		m_frame->Bind(wxEVT_COMMAND_MENU_SELECTED, &ScriptMenuHandler::OnScriptExecute, this, MAIN_FRAME_MENU + i);
+		m_frame->Bind(wxEVT_COMMAND_MENU_SELECTED, &ScriptMenuHandler::OnScriptToggle, this, MAIN_FRAME_MENU + i);
 	}
 	for (int i = SHOW_CUSTOM_FIRST; i <= SHOW_CUSTOM_LAST; ++i) {
 		m_frame->Bind(wxEVT_COMMAND_MENU_SELECTED, &ScriptMenuHandler::OnShowOverlayToggle, this, MAIN_FRAME_MENU + i);
@@ -62,7 +62,7 @@ void ScriptMenuHandler::OnScriptsManager(wxCommandEvent& WXUNUSED(event)) {
 	}
 }
 
-void ScriptMenuHandler::OnScriptExecute(wxCommandEvent& event) {
+void ScriptMenuHandler::OnScriptToggle(wxCommandEvent& event) {
 	const auto it = m_scriptMenuIds.find(event.GetId());
 	if (it == m_scriptMenuIds.end()) {
 		return;

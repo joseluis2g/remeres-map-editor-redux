@@ -185,6 +185,7 @@ void LuaScriptsWindow::BuildUI() {
 
 	script_list->Bind(wxEVT_DATAVIEW_SELECTION_CHANGED, &LuaScriptsWindow::OnSelectionChanged, this);
 	script_list->Bind(wxEVT_DATAVIEW_ITEM_VALUE_CHANGED, &LuaScriptsWindow::OnItemValueChanged, this);
+	script_list->Bind(wxEVT_DATAVIEW_ITEM_ACTIVATED, &LuaScriptsWindow::OnItemActivated, this);
 	script_list->Bind(wxEVT_DATAVIEW_ITEM_CONTEXT_MENU, &LuaScriptsWindow::OnItemContextMenu, this);
 
 	Bind(wxEVT_MENU, &LuaScriptsWindow::OnReloadScripts, this, SCRIPT_MANAGER_RELOAD);
@@ -363,12 +364,18 @@ void LuaScriptsWindow::ClearConsole() {
 
 void LuaScriptsWindow::RunSelectedScript() {
 	const auto selected = GetSelectedScriptIndex();
+	if (selected) {
+		RunScriptByIndex(*selected);
+	}
+}
+
+void LuaScriptsWindow::RunScriptByIndex(size_t index) {
 	const auto& scripts = g_luaScripts.getScripts();
-	if (!selected || *selected >= scripts.size()) {
+	if (index >= scripts.size()) {
 		return;
 	}
 
-	const auto& script = scripts[*selected];
+	const auto& script = scripts[index];
 	if (!script->isEnabled()) {
 		LogMessage("Script is disabled: " + wxString::FromUTF8(script->getDisplayName()), true);
 		return;
@@ -376,7 +383,7 @@ void LuaScriptsWindow::RunSelectedScript() {
 
 	LogMessage("Running: " + wxString::FromUTF8(script->getDisplayName()));
 	std::string error;
-	if (!g_luaScripts.executeScript(*selected, error)) {
+	if (!g_luaScripts.executeScript(index, error)) {
 		LogMessage("Error: " + wxString::FromUTF8(error), true);
 	}
 }
@@ -473,7 +480,14 @@ void LuaScriptsWindow::OnSelectionChanged(wxDataViewEvent&) {
 	UpdateActionState();
 }
 
-void LuaScriptsWindow::OnItemActivated(wxDataViewEvent&) {
+void LuaScriptsWindow::OnItemActivated(wxDataViewEvent& event) {
+	// Double-activation runs the script on that row, matching the Run action.
+	if (!event.GetItem().IsOk()) {
+		return;
+	}
+
+	const size_t index = static_cast<size_t>(script_list ? script_list->GetItemData(event.GetItem()) : 0);
+	RunScriptByIndex(index);
 }
 
 void LuaScriptsWindow::OnItemValueChanged(wxDataViewEvent& event) {
