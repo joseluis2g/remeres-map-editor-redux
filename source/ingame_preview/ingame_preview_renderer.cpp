@@ -26,6 +26,39 @@
 #include <cstdlib>
 #include <limits>
 
+namespace {
+	// How far the entity is through its current step (0 at the previous tile,
+	// 1 once it has arrived), so the preview can glide between tiles.
+	double entityWalkFraction(const Server::Entity& entity, uint64_t now) {
+		if (entity.step_interval_ms == 0 || entity.prev_position.z != entity.position.z) {
+			return 1.0;
+		}
+		if (entity.prev_position.x == entity.position.x && entity.prev_position.y == entity.position.y) {
+			return 1.0;
+		}
+		const double elapsed = static_cast<double>(now - entity.step_start_ms);
+		return std::clamp(elapsed / static_cast<double>(entity.step_interval_ms), 0.0, 1.0);
+	}
+
+	double entityRenderX(const Server::Entity& entity, uint64_t now) {
+		const double frac = entityWalkFraction(entity, now);
+		return static_cast<double>(entity.prev_position.x) + (entity.position.x - entity.prev_position.x) * frac;
+	}
+
+	double entityRenderY(const Server::Entity& entity, uint64_t now) {
+		const double frac = entityWalkFraction(entity, now);
+		return static_cast<double>(entity.prev_position.y) + (entity.position.y - entity.prev_position.y) * frac;
+	}
+
+	int entityWalkPhase(const Server::Entity& entity, uint64_t now) {
+		const double frac = entityWalkFraction(entity, now);
+		if (frac >= 1.0) {
+			return 0; // arrived: idle frame
+		}
+		return 1 + static_cast<int>(frac * 4.0) % 2;
+	}
+} // namespace
+
 namespace IngamePreview {
 
 	IngamePreviewRenderer::IngamePreviewRenderer(TileRenderer* tile_renderer) :
@@ -206,21 +239,21 @@ namespace IngamePreview {
 
 			if (z == camera_pos.z) {
 				if (server_world) {
-					// Emulator session: draw every runtime entity at its map tile.
+					// Emulator session: draw every runtime entity at its map tile,
+					// interpolating the current step so movement glides.
+					const uint64_t now = server_world->time();
 					for (const Server::Entity& entity : server_world->entities()) {
 						if (!entity.alive || entity.position.z != camera_pos.z) {
 							continue;
 						}
-						const int entity_x = entity.position.x * TILE_SIZE - view.view_scroll_x - floor_offset;
-						const int entity_y = entity.position.y * TILE_SIZE - view.view_scroll_y - floor_offset;
+						const int entity_x = static_cast<int>(entityRenderX(entity, now) * TILE_SIZE) - view.view_scroll_x - floor_offset;
+						const int entity_y = static_cast<int>(entityRenderY(entity, now) * TILE_SIZE) - view.view_scroll_y - floor_offset;
 						const int entity_elevation = GetTileElevationOffset(map.getTile(entity.position));
 						const bool is_local = entity.id == server_player;
 						const Outfit entity_outfit(entity.look_type, entity.look_head, entity.look_body, entity.look_legs, entity.look_feet, entity.look_addons);
 						creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), entity_x, entity_y - entity_elevation, entity_outfit, static_cast<Direction>(static_cast<uint8_t>(entity.direction)), CreatureDrawOptions {
 							.ingame = true,
-							// Staggered 2-frame walk cycle so every creature animates
-							// as it steps, offset per id so they are not in lockstep.
-							.animationPhase = 1 + static_cast<int>(((server_world->time() / 160) + entity.id) & 1u),
+							.animationPhase = entityWalkPhase(entity, now),
 							.light_buffer = draw_lights ? light_buffer.get() : nullptr,
 							.view = &view,
 							.preview_local_player = is_local,
@@ -290,12 +323,13 @@ namespace IngamePreview {
 			const float half_h = static_cast<float>(viewport_height) / 2.0f;
 			if (server_world) {
 				// Name badge above every emulated entity on the current floor.
+				const uint64_t now = server_world->time();
 				for (const Server::Entity& entity : server_world->entities()) {
 					if (!entity.alive || entity.position.z != camera_pos.z) {
 						continue;
 					}
-					const float sx = half_w + static_cast<float>(entity.position.x - camera_pos.x) * TILE_SIZE / zoom;
-					const float sy = half_h + static_cast<float>(entity.position.y - camera_pos.y) * TILE_SIZE / zoom - 18.0f / zoom;
+					const float sx = half_w + static_cast<float>(entityRenderX(entity, now) - camera_pos.x) * TILE_SIZE / zoom;
+					const float sy = half_h + static_cast<float>(entityRenderY(entity, now) - camera_pos.y) * TILE_SIZE / zoom - 18.0f / zoom;
 					draw_label(sx, sy, entity.name);
 				}
 			} else {

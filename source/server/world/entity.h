@@ -78,6 +78,10 @@ namespace Server {
 		uint16_t look_addons = 0;
 
 		Position position;
+		// Previous tile and start time of the current step, used by the preview
+		// to interpolate the walk between tiles.
+		Position prev_position;
+		uint64_t step_start_ms = 0;
 		Direction direction = Direction::South;
 
 		uint32_t health = 100;

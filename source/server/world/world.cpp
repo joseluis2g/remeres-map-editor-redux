@@ -46,6 +46,7 @@ namespace Server {
 		entity.kind = kind;
 		entity.name = std::move(name);
 		entity.position = position;
+		entity.prev_position = position;
 		// The first action fires on the next advance inside this window.
 		entity.next_action_ms = world_time_ms;
 		store.push_back(std::move(entity));
@@ -145,7 +146,9 @@ namespace Server {
 			return false;
 		}
 
+		entity->prev_position = entity->position;
 		entity->position = target;
+		entity->step_start_ms = world_time_ms;
 		return true;
 	}
 
