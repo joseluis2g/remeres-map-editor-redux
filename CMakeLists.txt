@@ -190,11 +190,25 @@ if(RME_WITH_LUA)
 	target_include_directories(rme_server_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/source)
 	target_link_libraries(rme PRIVATE rme_server_core)
 
+	add_library(rme_server_script STATIC
+		${CMAKE_CURRENT_SOURCE_DIR}/source/server/api/script_engine.cpp
+	)
+	set_target_properties(rme_server_script PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(rme_server_script PUBLIC rme_server_core sol2::sol2 spdlog::spdlog)
+	target_include_directories(rme_server_script PRIVATE ${LUA_INCLUDE_DIR})
+	target_link_libraries(rme_server_script PUBLIC ${LUA_LIBRARIES})
+	target_link_libraries(rme PRIVATE rme_server_script)
+
 	enable_testing()
 	add_executable(test_server_core ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_server_core.cpp)
 	set_target_properties(test_server_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
 	target_link_libraries(test_server_core PRIVATE rme_server_core)
 	add_test(NAME server_core COMMAND test_server_core)
+
+	add_executable(test_server_script ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_server_script.cpp)
+	set_target_properties(test_server_script PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(test_server_script PRIVATE rme_server_script)
+	add_test(NAME server_script COMMAND test_server_script)
 endif()
 
 
