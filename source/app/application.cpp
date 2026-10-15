@@ -33,8 +33,10 @@
 #include "palette/palette_window.h"
 #include "app/preferences.h"
 #include "net/net_connection.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
 #include "lua/lua_scripts_window.h"
+#endif
 #include "ui/result_window.h"
 #include "rendering/ui/minimap_window.h"
 #include "ui/about_window.h"
@@ -189,9 +191,11 @@ bool Application::OnInit() {
 	EditorIconRegistry::Load();
 
 	// Initialize Lua scripting system EARLY (before MainFrame)
+#ifdef RME_WITH_LUA
 	if (!g_luaScripts.initialize()) {
 		spdlog::warn("Failed to initialize Lua scripting: {}", g_luaScripts.getLastError());
 	}
+#endif
 
 	// wxHandleFatalExceptions(true);
 	wxHandleFatalExceptions(true);
@@ -224,9 +228,11 @@ bool Application::OnInit() {
 		g_gui.root->Show();
 	}
 
+#ifdef RME_WITH_LUA
 	if (g_luaScripts.isInitialized() && g_gui.root && g_gui.root->menu_bar) {
 		g_gui.root->menu_bar->LoadScriptsMenu();
 	}
+#endif
 
 	// Set idle event handling mode
 	wxIdleEvent::SetMode(wxIDLE_PROCESS_SPECIFIED);
@@ -393,7 +399,9 @@ void Application::Unload() {
 
 int Application::OnExit() {
 	// Shutdown Lua scripting system
+#ifdef RME_WITH_LUA
 	g_luaScripts.shutdown();
+#endif
 
 #ifdef _USE_PROCESS_COM
 	wxDELETE(m_proc_server);

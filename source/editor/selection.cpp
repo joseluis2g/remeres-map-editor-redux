@@ -21,7 +21,9 @@
 #include "editor/selection.h"
 #include "editor/selection_thread.h"
 #include "map/tile.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
+#endif
 #include "game/creature.h"
 #include "game/item.h"
 #include "editor/editor.h"
@@ -422,9 +424,11 @@ void Selection::finish(SessionFlags flags) {
 
 	// Notify Lua scripts only if we're on the main thread and the selection actually changed
 	if (selectionChanged && !(flags & (INTERNAL | SUBTHREAD))) {
+#ifdef RME_WITH_LUA
 		if (g_luaScripts.isInitialized()) {
 			g_luaScripts.emit("selectionChange");
 		}
+#endif
 	}
 	selectionChanged = false;
 }

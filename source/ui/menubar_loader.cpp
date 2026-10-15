@@ -75,12 +75,18 @@ wxObject* MenuBarLoader::LoadItem(pugi::xml_node node, wxMenu* parent, MainMenuB
 				mb->paletteMenuHandler->LoadPaletteMenu(menu);
 			}
 		} else if ((attribute = node.attribute("special")) && std::string(attribute.as_string()) == "SCRIPTS") {
+#ifdef RME_WITH_LUA
 			for (pugi::xml_node menuNode = node.first_child(); menuNode; menuNode = menuNode.next_sibling()) {
 				LoadItem(menuNode, menu, mb, items, actions, recentFilesManager, warnings, error);
 			}
 			if (mb && mb->scriptMenuHandler) {
 				mb->scriptMenuHandler->LoadScriptsMenu(menu);
 			}
+#else
+			// The Lua scripting subsystem was disabled at build time.
+			delete menu;
+			return nullptr;
+#endif
 		} else {
 			for (pugi::xml_node menuNode = node.first_child(); menuNode; menuNode = menuNode.next_sibling()) {
 				// Load an add each item in order

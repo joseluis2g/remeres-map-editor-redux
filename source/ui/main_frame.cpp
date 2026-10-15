@@ -16,9 +16,11 @@
 #include "palette/palette_window.h"
 #include "app/preferences.h"
 #include "ui/result_window.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_dialog.h"
 #include "lua/lua_script_manager.h"
 #include "lua/lua_scripts_window.h"
+#endif
 #include "rendering/ui/minimap_window.h"
 #include "ui/about_window.h"
 #include "ui/main_menubar.h"
@@ -75,6 +77,7 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 	g_gui.aui_manager->AddPane(g_gui.tile_properties_panel, wxAuiPaneInfo().Name("TileProperties").Caption("Tile Properties").Right().Layer(1).Position(1).CloseButton(true).MaximizeButton(true).Hide());
 
 	// Create Script Manager panel (dockable)
+#ifdef RME_WITH_LUA
 	LuaScriptsWindow* scriptsWindow = newd LuaScriptsWindow(this);
 	LuaScriptsWindow::SetInstance(scriptsWindow);
 	g_gui.aui_manager->AddPane(scriptsWindow,
@@ -90,6 +93,7 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 			.MinSize(300, 200)
 			.Hide()  // Hidden by default, show from menu
 	);
+#endif
 
 	g_gui.aui_manager->Update();
 
@@ -326,7 +330,9 @@ void MainFrame::OnExit(wxCloseEvent& event) {
 	g_palettes.DestroyPalettes();
 	g_minimap.Destroy();
 	g_search.DestroySearchWindow();
+#ifdef RME_WITH_LUA
 	LuaDialog::DestroyDockPanelsForShutdown();
+#endif
 
 	if (g_gui.aui_manager) {
 		g_gui.aui_manager->UnInit();

@@ -56,8 +56,14 @@ find_package(glad CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(tomlplusplus CONFIG REQUIRED)
-find_package(Lua REQUIRED)
-find_package(sol2 CONFIG REQUIRED)
+
+# Optional Lua scripting subsystem; disable with -DRME_WITH_LUA=OFF.
+option(RME_WITH_LUA "Build with the Lua scripting engine" ON)
+if(RME_WITH_LUA)
+	find_package(Lua REQUIRED)
+	find_package(sol2 CONFIG REQUIRED)
+endif()
+
 find_package(cpr CONFIG REQUIRED)
 find_package(WebP CONFIG REQUIRED)
 
@@ -90,6 +96,9 @@ set_source_files_properties(${RME_PROTO_SRCS} PROPERTIES SKIP_PRECOMPILE_HEADERS
 if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
 	target_compile_options(rme PRIVATE /MP)
 endif()
+if(RME_WITH_LUA)
+	target_compile_definitions(rme PRIVATE RME_WITH_LUA=1)
+endif()
  
 # Copy assets to build directory
 add_custom_command(TARGET rme POST_BUILD
@@ -120,9 +129,11 @@ target_include_directories(rme PRIVATE
 	${Protobuf_INCLUDE_DIRS}
 	${LIBLZMA_INCLUDE_DIRS}
 	${CMAKE_CURRENT_BINARY_DIR}
-	${LUA_INCLUDE_DIR}
 	${CMAKE_CURRENT_SOURCE_DIR}/source
 )
+if(RME_WITH_LUA)
+	target_include_directories(rme PRIVATE ${LUA_INCLUDE_DIR})
+endif()
 
 # Link other libraries (works with both vcpkg targets and Conan targets)
 if(TARGET Boost::boost)
@@ -156,10 +167,12 @@ target_link_libraries(rme PRIVATE glm::glm)
 target_link_libraries(rme PRIVATE nanovg::nanovg)
 target_link_libraries(rme PRIVATE spdlog::spdlog)
 target_link_libraries(rme PRIVATE tomlplusplus::tomlplusplus)
-target_link_libraries(rme PRIVATE sol2::sol2)
 target_link_libraries(rme PRIVATE cpr::cpr)
 target_link_libraries(rme PRIVATE WebP::webp)
-target_link_libraries(rme PRIVATE ${LUA_LIBRARIES})
+if(RME_WITH_LUA)
+	target_link_libraries(rme PRIVATE sol2::sol2)
+	target_link_libraries(rme PRIVATE ${LUA_LIBRARIES})
+endif()
 
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT "rme")
 

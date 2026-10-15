@@ -38,7 +38,9 @@
 #include "game/sprites.h"
 #include "game/materials.h"
 #include "brushes/doodad/doodad_brush.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
+#endif
 #include "brushes/creature/creature_brush.h"
 #include "brushes/spawn/spawn_brush.h"
 
@@ -76,9 +78,11 @@ void emitBrushChangeIfNeeded(GUI& gui) {
 	if (currentBrush != lastBrush || currentName != lastBrushName) {
 		lastBrush = currentBrush;
 		lastBrushName = currentName;
+#ifdef RME_WITH_LUA
 		if (g_luaScripts.isInitialized()) {
 			g_luaScripts.emit("brushChange", currentName);
 		}
+#endif
 	}
 }
 

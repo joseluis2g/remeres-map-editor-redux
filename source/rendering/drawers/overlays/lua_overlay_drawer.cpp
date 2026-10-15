@@ -8,7 +8,9 @@
 #include "editor/editor.h"
 #include "editor/selection.h"
 #include "map/tile.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
+#endif
 
 #include <functional>
 
@@ -40,7 +42,12 @@ LuaOverlayDrawer::~LuaOverlayDrawer() {
 LuaOverlayDrawer::CacheKey LuaOverlayDrawer::makeCacheKey(const RenderView& view) const {
 	const Selection* selection = &editor.selection;
 	const ActionQueue* actionQueue = editor.actionQueue ? editor.actionQueue.get() : nullptr;
+#ifdef RME_WITH_LUA
 	LuaScriptManager& scripts = lua_scripts ? *lua_scripts : g_luaScripts;
+	uint64_t overlay_revision = scripts.getOverlayRevision();
+#else
+	uint64_t overlay_revision = 0;
+#endif
 
 	return CacheKey {
 		.start_x = view.start_x,
@@ -54,7 +61,7 @@ LuaOverlayDrawer::CacheKey LuaOverlayDrawer::makeCacheKey(const RenderView& view
 		.tile_size = view.tile_size,
 		.screen_width = view.screensize_x,
 		.screen_height = view.screensize_y,
-		.overlay_revision = scripts.getOverlayRevision(),
+		.overlay_revision = overlay_revision,
 		.selection_count = selection ? selection->size() : 0,
 		.selection_hash = selection ? hashSelection(*selection) : 0,
 		.history_index = actionQueue ? actionQueue->getCurrentIndex() : 0,
@@ -72,6 +79,7 @@ void LuaOverlayDrawer::refreshCache(const RenderView& view) {
 	cacheValid = false;
 	cachedCommands.clear();
 
+#ifdef RME_WITH_LUA
 	LuaScriptManager& scripts = lua_scripts ? *lua_scripts : g_luaScripts;
 	if (!scripts.isInitialized()) {
 		return;
@@ -98,6 +106,7 @@ void LuaOverlayDrawer::refreshCache(const RenderView& view) {
 
 	scripts.collectMapOverlayCommands(viewInfo, cachedCommands);
 	cacheValid = true;
+#endif
 }
 
 void LuaOverlayDrawer::Draw(SpriteBatch& sprite_batch, PrimitiveRenderer& primitive_renderer, const RenderView& view, const DrawingOptions& options, const AtlasManager& atlas) {

@@ -326,7 +326,7 @@ protected:
 	PaletteMenuHandler* paletteMenuHandler;
 
 public:
-	ScriptMenuHandler* scriptMenuHandler;
+	ScriptMenuHandler* scriptMenuHandler = nullptr;
 
 	void LoadScriptsMenu() const;
 	void RefreshScriptsMenu() const;

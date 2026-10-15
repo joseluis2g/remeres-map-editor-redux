@@ -27,7 +27,9 @@
 #include "brushes/raw/raw_brush.h"
 #include "brushes/carpet/carpet_brush.h"
 #include "brushes/table/table_brush.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
+#endif
 
 MapPopupMenu::MapPopupMenu(Editor& editor) :
 	wxMenu(""), editor(editor) {
@@ -237,6 +239,7 @@ void MapPopupMenu::Update() {
 			tileProps->Enable(anything_selected);
 
 			// Add Lua Context Menu Items
+#ifdef RME_WITH_LUA
 			if (g_luaScripts.isInitialized()) {
 				const auto& menuItems = g_luaScripts.getContextMenuItems();
 				if (!menuItems.empty()) {
@@ -250,6 +253,7 @@ void MapPopupMenu::Update() {
 					}
 				}
 			}
+#endif
 		}
 	}
 }

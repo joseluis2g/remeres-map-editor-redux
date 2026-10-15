@@ -1,6 +1,8 @@
 #include "script_menu_handler.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
 #include "lua/lua_scripts_window.h"
+#endif
 #include "ui/main_frame.h"
 #include "ui/gui.h"
 #include "app/application.h"
@@ -26,12 +28,14 @@ void ClearDynamicItems(wxMenu* menu, size_t staticCount) {
 
 ScriptMenuHandler::ScriptMenuHandler(MainFrame* frame) : m_frame(frame) {
 	// Connect dynamic events
+#ifdef RME_WITH_LUA
 	for (int i = SCRIPTS_FIRST; i <= SCRIPTS_LAST; ++i) {
 		m_frame->Bind(wxEVT_COMMAND_MENU_SELECTED, &ScriptMenuHandler::OnScriptToggle, this, MAIN_FRAME_MENU + i);
 	}
 	for (int i = SHOW_CUSTOM_FIRST; i <= SHOW_CUSTOM_LAST; ++i) {
 		m_frame->Bind(wxEVT_COMMAND_MENU_SELECTED, &ScriptMenuHandler::OnShowOverlayToggle, this, MAIN_FRAME_MENU + i);
 	}
+#endif
 }
 
 ScriptMenuHandler::~ScriptMenuHandler() {
@@ -39,10 +43,13 @@ ScriptMenuHandler::~ScriptMenuHandler() {
 }
 
 void ScriptMenuHandler::OnScriptsOpenFolder(wxCommandEvent& WXUNUSED(event)) {
+#ifdef RME_WITH_LUA
 	g_luaScripts.openScriptsFolder();
+#endif
 }
 
 void ScriptMenuHandler::OnScriptsReload(wxCommandEvent& WXUNUSED(event)) {
+#ifdef RME_WITH_LUA
 	g_luaScripts.reloadScripts();
 	RebuildScriptsMenu();
 	RebuildShowMenu();
@@ -52,6 +59,7 @@ void ScriptMenuHandler::OnScriptsReload(wxCommandEvent& WXUNUSED(event)) {
 	if (scriptsWindow) {
 		scriptsWindow->RefreshScriptList();
 	}
+#endif
 }
 
 void ScriptMenuHandler::OnScriptsManager(wxCommandEvent& WXUNUSED(event)) {
@@ -63,6 +71,7 @@ void ScriptMenuHandler::OnScriptsManager(wxCommandEvent& WXUNUSED(event)) {
 }
 
 void ScriptMenuHandler::OnScriptToggle(wxCommandEvent& event) {
+#ifdef RME_WITH_LUA
 	const auto it = m_scriptMenuIds.find(event.GetId());
 	if (it == m_scriptMenuIds.end()) {
 		return;
@@ -75,15 +84,18 @@ void ScriptMenuHandler::OnScriptToggle(wxCommandEvent& event) {
 	if (LuaScriptsWindow* scriptsWindow = LuaScriptsWindow::Get()) {
 		scriptsWindow->RefreshScriptList();
 	}
+#endif
 }
 
 void ScriptMenuHandler::OnShowOverlayToggle(wxCommandEvent& event) {
+#ifdef RME_WITH_LUA
 	const auto it = m_overlayMenuIds.find(event.GetId());
 	if (it == m_overlayMenuIds.end()) return;
 
 	g_luaScripts.setMapOverlayShowEnabled(it->second, event.IsChecked());
 	RebuildShowMenu();
 	g_gui.RefreshView();
+#endif
 }
 
 void ScriptMenuHandler::LoadScriptsMenu(wxMenu* menu) {
@@ -108,6 +120,7 @@ void ScriptMenuHandler::RebuildScriptsMenu() {
 
 	m_scriptMenuIds.clear();
 
+#ifdef RME_WITH_LUA
 	const auto& scripts = g_luaScripts.getScripts();
 	const size_t maxScriptCount = static_cast<size_t>(SCRIPTS_LAST - SCRIPTS_FIRST + 1);
 
@@ -133,6 +146,7 @@ void ScriptMenuHandler::RebuildScriptsMenu() {
 			m_scriptMenuIds.emplace(menuId, scriptIndex);
 		}
 	}
+#endif
 }
 
 void ScriptMenuHandler::UpdateShowMenu(wxMenu* menu) {
@@ -157,6 +171,7 @@ void ScriptMenuHandler::RebuildShowMenu() {
 
 	m_overlayMenuIds.clear();
 
+#ifdef RME_WITH_LUA
 	const auto& shows = g_luaScripts.getMapOverlayShows();
 	const size_t maxShowCount = static_cast<size_t>(SHOW_CUSTOM_LAST - SHOW_CUSTOM_FIRST + 1);
 
@@ -176,4 +191,5 @@ void ScriptMenuHandler::RebuildShowMenu() {
 			m_overlayMenuIds.emplace(menuId, show.overlayId);
 		}
 	}
+#endif
 }

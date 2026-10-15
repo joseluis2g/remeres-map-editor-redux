@@ -22,7 +22,9 @@
 #include "ui/gui_ids.h"
 #include "ui/gui.h"
 #include "ui/tile_properties/tile_properties_panel.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
+#endif
 
 MapMenuHandler::MapMenuHandler(MapCanvas* canvas, Editor& editor) :
 	canvas(canvas),
@@ -109,6 +111,7 @@ void MapMenuHandler::OnTileProperties(wxCommandEvent& WXUNUSED(event)) {
 }
 
 void MapMenuHandler::OnScriptMenu(wxCommandEvent& event) {
+#ifdef RME_WITH_LUA
 	int index = event.GetId() - MAP_POPUP_MENU_SCRIPT_FIRST;
 	const auto& menuItems = g_luaScripts.getContextMenuItems();
 
@@ -127,6 +130,7 @@ void MapMenuHandler::OnScriptMenu(wxCommandEvent& event) {
 			wxMessageBox(wxString("Script execution error: ") + e.what(), "Lua Error", wxOK | wxICON_ERROR);
 		}
 	}
+#endif
 }
 
 void MapMenuHandler::OnRotateItem(wxCommandEvent& WXUNUSED(event)) {

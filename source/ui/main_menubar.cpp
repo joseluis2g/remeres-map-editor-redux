@@ -71,7 +71,9 @@ MainMenuBar::MainMenuBar(MainFrame* frame) :
 	fileMenuHandler = new FileMenuHandler(frame, this);
 	navigationMenuHandler = new NavigationMenuHandler(frame, this);
 	paletteMenuHandler = new PaletteMenuHandler(frame, this);
+#ifdef RME_WITH_LUA
 	scriptMenuHandler = newd ScriptMenuHandler(frame);
+#endif
 
 	MenuBarActionManager::RegisterActions(this, actions);
 
@@ -99,7 +101,9 @@ MainMenuBar::~MainMenuBar() {
 	delete fileMenuHandler;
 	delete navigationMenuHandler;
 	delete paletteMenuHandler;
+#ifdef RME_WITH_LUA
 	delete scriptMenuHandler;
+#endif
 }
 
 void MainMenuBar::EnableItem(MenuBar::ActionID id, bool enable) {

@@ -18,7 +18,9 @@
 #include "app/main.h"
 
 #include "editor/action_queue.h"
+#ifdef RME_WITH_LUA
 #include "lua/lua_script_manager.h"
+#endif
 #include "editor/action.h"
 #include "editor/editor.h"
 #include "app/settings.h"
@@ -135,7 +137,9 @@ void ActionQueue::addBatch(std::unique_ptr<BatchAction> batch, int stacking_dela
 		actions.push_back(std::move(batch));
 		current++;
 	} while (false);
+#ifdef RME_WITH_LUA
 	g_luaScripts.emit("actionChange");
+#endif
 }
 
 void ActionQueue::addAction(std::unique_ptr<Action> action, int stacking_delay) {
@@ -154,7 +158,9 @@ void ActionQueue::undo() {
 		BatchAction* batch = actions[current].get();
 		batch->undo();
 		editor.notifyStateChange();
+#ifdef RME_WITH_LUA
 		g_luaScripts.emit("actionChange");
+#endif
 	}
 }
 
@@ -164,12 +170,16 @@ void ActionQueue::redo() {
 		batch->redo();
 		current++;
 		editor.notifyStateChange();
+#ifdef RME_WITH_LUA
 		g_luaScripts.emit("actionChange");
+#endif
 	}
 }
 
 void ActionQueue::clear() {
 	actions.clear();
 	current = 0;
+#ifdef RME_WITH_LUA
 	g_luaScripts.emit("actionChange");
+#endif
 }
