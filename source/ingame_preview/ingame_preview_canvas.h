@@ -9,12 +9,10 @@
 
 class Editor;
 
-namespace Server {
-	class EmulatorSession;
-}
-
 #include <deque>
+#include <functional>
 #include <string>
+#include "server/world/world.h"
 #include "rendering/core/graphics.h"
 
 struct NVGcontext;
@@ -60,10 +58,16 @@ namespace IngamePreview {
 			Refresh();
 		}
 
-		// When set, input is routed to the emulator session instead of the
-		// local preview walk simulation.
-		void SetEmulatorSession(Server::EmulatorSession* session) {
-			emulator = session;
+		// Emulator hookup. When a world is set, the preview renders its entities;
+		// when an input handler is set, directional keys are routed to it instead
+		// of the local preview walk simulation. Both keep the canvas free of the
+		// scripting/emulator layer, so the build stays valid with Lua disabled.
+		void SetServerWorld(const Server::World* world, Server::EntityId player) {
+			server_world = world;
+			server_player = player;
+		}
+		void SetInputHandler(std::function<bool(Direction dir, bool ctrl)> handler) {
+			emulator_input = std::move(handler);
 		}
 
 		void Render(Editor* current_editor);
@@ -76,7 +80,9 @@ namespace IngamePreview {
 		std::unique_ptr<wxGLContext> m_glContext;
 		std::unique_ptr<NVGcontext, NVGDeleter> m_nvg;
 		const void* last_tile_renderer;
-		Server::EmulatorSession* emulator = nullptr;
+		const Server::World* server_world = nullptr;
+		Server::EntityId server_player = Server::INVALID_ENTITY;
+		std::function<bool(Direction, bool)> emulator_input;
 
 		Position camera_pos;
 		float zoom;

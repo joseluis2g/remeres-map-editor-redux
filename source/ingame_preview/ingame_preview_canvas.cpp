@@ -1,7 +1,6 @@
 #include "ingame_preview/ingame_preview_canvas.h"
 #include "ingame_preview/ingame_preview_renderer.h"
 #include "ingame_preview/ingame_preview_window.h"
-#include "server/app/emulator_session.h"
 #include "editor/editor.h"
 #include "ui/gui.h"
 #include "rendering/map_drawer.h"
@@ -144,13 +143,7 @@ namespace IngamePreview {
 
 			bool alt = event.AltDown();
 
-			if (emulator && emulator->isRunning()) {
-				const Server::Direction server_dir = static_cast<Server::Direction>(static_cast<uint8_t>(dir));
-				if (ctrl) {
-					emulator->turn(server_dir);
-				} else {
-					emulator->walk(server_dir);
-				}
+			if (emulator_input && emulator_input(dir, ctrl)) {
 				Refresh();
 			} else if (ctrl) {
 				Turn(dir);
@@ -490,7 +483,7 @@ namespace IngamePreview {
 		renderer->SetLightIntensity(light_intensity);
 		renderer->SetServerLightColor(server_light_color);
 		renderer->SetName(preview_name_str);
-		renderer->SetServerWorld(emulator && emulator->isRunning() ? &emulator->world() : nullptr, emulator ? emulator->player() : Server::INVALID_ENTITY);
+		renderer->SetServerWorld(server_world, server_player);
 		renderer->Render(vg, current_editor->map, view_x, view_y, view_w, view_h, camera_pos, calculated_zoom, lighting_enabled, client_brightness_percent, preview_outfit, preview_direction, animation_phase, walk_offset_x, walk_offset_y);
 
 		SwapBuffers();

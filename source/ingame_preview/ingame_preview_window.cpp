@@ -366,7 +366,8 @@ namespace IngamePreview {
 				emulator->stop();
 			}
 			if (canvas) {
-				canvas->SetEmulatorSession(nullptr);
+				canvas->SetServerWorld(nullptr, Server::INVALID_ENTITY);
+				canvas->SetInputHandler(nullptr);
 				canvas->Refresh();
 			}
 			LogServer("Server emulator stopped.", false);
@@ -401,7 +402,19 @@ namespace IngamePreview {
 			return;
 		}
 
-		canvas->SetEmulatorSession(emulator.get());
+		canvas->SetServerWorld(&emulator->world(), emulator->player());
+		canvas->SetInputHandler([this](Direction dir, bool ctrl) -> bool {
+			if (!emulator || !emulator->isRunning()) {
+				return false;
+			}
+			const Server::Direction server_dir = static_cast<Server::Direction>(static_cast<uint8_t>(dir));
+			if (ctrl) {
+				emulator->turn(server_dir);
+			} else {
+				emulator->walk(server_dir);
+			}
+			return true;
+		});
 		last_tick_ms = 0;
 		LogServer("Server emulator started (scripts: " + scripts_dir + ").", false);
 		canvas->Refresh();
