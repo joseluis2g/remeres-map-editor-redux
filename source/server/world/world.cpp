@@ -129,7 +129,9 @@ namespace Server {
 				continue;
 			}
 
-			const Direction dir = wanderDirection(entity.id, entity.step_count);
+			// Hold one heading for a few steps so monsters visibly roam instead of
+			// twitching back and forth around their spawn tile.
+			const Direction dir = wanderDirection(entity.id, entity.step_count / 3);
 			move(entity.id, dir, false);
 			++entity.step_count;
 			entity.next_action_ms = world_time_ms + entity.step_interval_ms;

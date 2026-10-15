@@ -36,6 +36,7 @@ namespace IngamePreview {
 		ID_SERVER_RELOAD,
 		ID_SERVER_SPAWN,
 		ID_SERVER_USE,
+		ID_SERVER_SCRIPTS,
 		ID_UPDATE_TIMER
 	};
 
@@ -68,6 +69,7 @@ namespace IngamePreview {
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnReloadServerScripts, this, ID_SERVER_RELOAD);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnSpawnMonster, this, ID_SERVER_SPAWN);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnUseExample, this, ID_SERVER_USE);
+		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnOpenServerScripts, this, ID_SERVER_SCRIPTS);
 #endif
 
 		wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -159,6 +161,10 @@ namespace IngamePreview {
 		server_use_btn = new wxButton(this, ID_SERVER_USE, "Use", wxDefaultPosition, wxSize(-1, 24));
 		server_use_btn->SetToolTip("Trigger the example action: use item 2554");
 		toolbar_sizer->Add(server_use_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+
+		server_scripts_btn = new wxButton(this, ID_SERVER_SCRIPTS, "Scripts", wxDefaultPosition, wxSize(-1, 24));
+		server_scripts_btn->SetToolTip("Open the server-scripts folder");
+		toolbar_sizer->Add(server_scripts_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
 #endif
 
 		main_sizer->Add(toolbar_sizer, 0, wxEXPAND | wxALL, 2);
@@ -215,14 +221,8 @@ namespace IngamePreview {
 
 #ifdef RME_WITH_LUA
 		if (emulator && emulator->isRunning()) {
-			const long long now = wxGetLocalTimeMillis().GetValue();
-			if (last_tick_ms != 0) {
-				const long long delta = std::min<long long>(now - last_tick_ms, 250);
-				if (delta > 0) {
-					emulator->update(static_cast<uint64_t>(delta));
-				}
-			}
-			last_tick_ms = now;
+			// The world itself is advanced by the canvas timer (repaint-paced);
+			// here we only keep the camera centred on the emulated player.
 			if (const Position* position = emulator->playerPosition()) {
 				canvas->SetCameraPosition(*position);
 			}
@@ -374,6 +374,7 @@ namespace IngamePreview {
 			if (canvas) {
 				canvas->SetServerWorld(nullptr, Server::INVALID_ENTITY);
 				canvas->SetInputHandler(nullptr);
+				canvas->SetEmulatorTick(nullptr);
 				canvas->Refresh();
 			}
 			LogServer("Server emulator stopped.", false);
@@ -408,6 +409,7 @@ namespace IngamePreview {
 			return;
 		}
 
+		server_scripts_dir = scripts_dir;
 		canvas->SetServerWorld(&emulator->world(), emulator->player());
 		canvas->SetInputHandler([this](Direction dir, bool ctrl) -> bool {
 			if (!emulator || !emulator->isRunning()) {
@@ -421,7 +423,13 @@ namespace IngamePreview {
 			}
 			return true;
 		});
-		last_tick_ms = 0;
+		// Advance the world from the canvas repaint timer so movement is paced by
+		// the preview itself.
+		canvas->SetEmulatorTick([this](uint64_t delta_ms) {
+			if (emulator && emulator->isRunning()) {
+				emulator->update(delta_ms);
+			}
+		});
 		LogServer("Server emulator started (scripts: " + scripts_dir + ").", false);
 		canvas->Refresh();
 	}
@@ -467,6 +475,16 @@ namespace IngamePreview {
 		const bool consumed = emulator->scripts().dispatchUse(emulator->player(), kExampleItemId, *player, 0, *player);
 		LogServer(consumed ? "Triggered the action for item 2554." : "No action registered for item 2554.", !consumed);
 		canvas->Refresh();
+	}
+
+	void IngamePreviewWindow::OnOpenServerScripts(wxCommandEvent&) {
+		std::string directory = server_scripts_dir;
+		if (directory.empty()) {
+			directory = (std::filesystem::path(g_luaScripts.getScriptsDirectory()).parent_path() / "server-scripts").string();
+		}
+		wxFileName::Mkdir(wxString::FromUTF8(directory), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
+		wxLaunchDefaultApplication(wxString::FromUTF8(directory));
+		LogServer("Server scripts folder: " + directory, false);
 	}
 #endif
 

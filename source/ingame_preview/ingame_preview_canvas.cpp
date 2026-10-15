@@ -203,6 +203,16 @@ namespace IngamePreview {
 	}
 
 	void IngamePreviewCanvas::OnTimer(wxTimerEvent& event) {
+		if (emulator_tick) {
+			const long long now = wxGetLocalTimeMillis().GetValue();
+			if (last_emulator_tick_ms != 0) {
+				const long long delta = std::min<long long>(now - last_emulator_tick_ms, 250);
+				if (delta > 0) {
+					emulator_tick(static_cast<uint64_t>(delta));
+				}
+			}
+			last_emulator_tick_ms = now;
+		}
 		UpdateWalk();
 		Refresh();
 	}

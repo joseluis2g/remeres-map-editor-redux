@@ -69,6 +69,12 @@ namespace IngamePreview {
 		void SetInputHandler(std::function<bool(Direction dir, bool ctrl)> handler) {
 			emulator_input = std::move(handler);
 		}
+		// Called from the 60 Hz canvas timer with the elapsed milliseconds, so
+		// the emulated world advances exactly when the preview repaints.
+		void SetEmulatorTick(std::function<void(uint64_t)> tick) {
+			emulator_tick = std::move(tick);
+			last_emulator_tick_ms = 0;
+		}
 
 		void Render(Editor* current_editor);
 		bool IsWalking() const {
@@ -83,6 +89,8 @@ namespace IngamePreview {
 		const Server::World* server_world = nullptr;
 		Server::EntityId server_player = Server::INVALID_ENTITY;
 		std::function<bool(Direction, bool)> emulator_input;
+		std::function<void(uint64_t)> emulator_tick;
+		long long last_emulator_tick_ms = 0;
 
 		Position camera_pos;
 		float zoom;

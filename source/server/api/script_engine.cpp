@@ -353,7 +353,7 @@ end
 				entity->max_health = 100000;
 				entity->god = true;
 				entity->look_type = 1;
-				entity->step_interval_ms = 800;
+				entity->step_interval_ms = 400;
 			}
 			return LuaEntityRef { this, id };
 		};
@@ -556,7 +556,11 @@ end
 		for (const std::string& file : files) {
 			if (executeFile(file)) {
 				++executed;
+				log("Loaded script: " + std::filesystem::path(file).filename().string(), false);
 			}
+		}
+		if (files.empty()) {
+			log("No server scripts found in " + directory, false);
 		}
 		return executed;
 	}

@@ -108,14 +108,20 @@ namespace {
 		const Server::EntityId monster = world.spawn(Server::EntityKind::Monster, "Rat", Position(50, 50, 7));
 		world.get(monster)->step_interval_ms = 200;
 
-		const Position before = world.get(monster)->position;
-		world.advance(50); // before the first action window closes for a fresh interval
-		world.advance(200);
+		const Position spawn(50, 50, 7);
+		bool displaced = false;
+		for (int i = 0; i < 10; ++i) {
+			world.advance(200);
+			if (world.get(monster)->position != spawn) {
+				displaced = true;
+			}
+		}
 
-		check(world.get(monster)->step_count >= 1, "monster took at least one step");
-		check(world.time() == 250, "world time accumulates");
-		// The monster may have been blocked in place, but its scheduler ran.
-		check(before == Position(50, 50, 7), "spawn position recorded");
+		check(world.get(monster)->step_count >= 10, "monster took a step every interval");
+		check(world.time() == 2000, "world time accumulates");
+		check(displaced, "monster left its spawn tile at least once");
+		// With a held heading the wander should not just oscillate on the spawn tile.
+		check(world.get(monster)->position != spawn, "monster is off its spawn tile after roaming");
 	}
 
 } // namespace

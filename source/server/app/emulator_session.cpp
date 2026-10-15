@@ -116,7 +116,7 @@ namespace Server {
 			entity->health = 100000;
 			entity->max_health = 100000;
 			entity->look_type = 1;
-			entity->step_interval_ms = 800;
+			entity->step_interval_ms = 400;
 		}
 		return id;
 	}
