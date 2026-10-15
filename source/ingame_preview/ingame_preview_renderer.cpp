@@ -244,10 +244,16 @@ namespace IngamePreview {
 						const int entity_elevation = GetTileElevationOffset(map.getTile(entity.position));
 						const bool is_local = entity.id == server_player;
 						const Outfit entity_outfit(entity.look_type, entity.look_head, entity.look_body, entity.look_legs, entity.look_feet, entity.look_addons);
-						// Use the sprite's own animator so the walk cycle uses the dat's
-						// frame count and durations, exactly like the client.
+						// Walk frames: cycle the sprite's animation frames on a timer.
+						// (The dat animator is absent for many outfits, so drive it here.)
 						const GameSprite* entity_sprite = ctx.gfx.getCreatureSprite(entity.look_type);
-						const int entity_frame = (entity_sprite && entity_sprite->animator) ? entity_sprite->animator->getFrame() : 0;
+						const int entity_frames = entity_sprite ? entity_sprite->frames : 0;
+						int entity_frame = 0;
+						if (entity_frames >= 3) {
+							entity_frame = 1 + static_cast<int>((now / 120 + entity.id) % static_cast<uint64_t>(entity_frames - 1));
+						} else if (entity_frames == 2) {
+							entity_frame = static_cast<int>((now / 200 + entity.id) % 2);
+						}
 						creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), entity_x, entity_y - entity_elevation, entity_outfit, static_cast<Direction>(static_cast<uint8_t>(entity.direction)), CreatureDrawOptions {
 							.ingame = true,
 							.animationPhase = entity_frame,
