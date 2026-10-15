@@ -37,6 +37,7 @@ namespace IngamePreview {
 		ID_SERVER_SPAWN,
 		ID_SERVER_USE,
 		ID_SERVER_SCRIPTS,
+		ID_SERVER_RUN,
 		ID_UPDATE_TIMER
 	};
 
@@ -70,6 +71,10 @@ namespace IngamePreview {
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnSpawnMonster, this, ID_SERVER_SPAWN);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnUseExample, this, ID_SERVER_USE);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnOpenServerScripts, this, ID_SERVER_SCRIPTS);
+		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnRunServerInput, this, ID_SERVER_RUN);
+		if (server_input) {
+			server_input->Bind(wxEVT_TEXT_ENTER, &IngamePreviewWindow::OnRunServerInput, this);
+		}
 #endif
 
 		wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -174,7 +179,15 @@ namespace IngamePreview {
 		main_sizer->Add(canvas, 1, wxEXPAND);
 
 #ifdef RME_WITH_LUA
-		server_console = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 70), wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
+		auto* input_sizer = new wxBoxSizer(wxHORIZONTAL);
+		server_input = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
+		server_input->SetHint("Run Lua, or  !cmd / /cmd  to talk");
+		input_sizer->Add(server_input, 1, wxALIGN_CENTER_VERTICAL);
+		server_run_btn = new wxButton(this, ID_SERVER_RUN, "Run");
+		input_sizer->Add(server_run_btn, 0, wxLEFT, 2);
+		main_sizer->Add(input_sizer, 0, wxEXPAND | wxALL, 2);
+
+		server_console = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 90), wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
 		server_console->SetFont(wxFontInfo(8).Family(wxFONTFAMILY_TELETYPE));
 		main_sizer->Add(server_console, 0, wxEXPAND | wxALL, 2);
 #endif
@@ -485,6 +498,35 @@ namespace IngamePreview {
 		wxFileName::Mkdir(wxString::FromUTF8(directory), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
 		wxLaunchDefaultApplication(wxString::FromUTF8(directory));
 		LogServer("Server scripts folder: " + directory, false);
+	}
+
+	void IngamePreviewWindow::OnRunServerInput(wxCommandEvent&) {
+		if (!emulator || !emulator->isRunning()) {
+			LogServer("Start the emulator first.", true);
+			return;
+		}
+		if (!server_input) {
+			return;
+		}
+		const wxString value = server_input->GetValue();
+		if (value.IsEmpty()) {
+			return;
+		}
+		const std::string line = value.ToStdString();
+
+		if (line.front() == '!' || line.front() == '/') {
+			// Chat line: dispatch to TalkAction handlers.
+			const bool handled = emulator->scripts().dispatchSay(emulator->player(), line);
+			if (!handled) {
+				LogServer("No talk action matched: " + line, true);
+			}
+		} else {
+			// Raw Lua line, evaluated in the server engine.
+			if (!emulator->scripts().executeString(line, "=console")) {
+				LogServer("Lua error: " + emulator->scripts().getLastError(), true);
+			}
+		}
+		server_input->SelectAll();
 	}
 #endif
 

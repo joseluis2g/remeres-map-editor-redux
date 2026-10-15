@@ -43,6 +43,7 @@ namespace IngamePreview {
 		void OnSpawnMonster(wxCommandEvent& event);
 		void OnUseExample(wxCommandEvent& event);
 		void OnOpenServerScripts(wxCommandEvent& event);
+		void OnRunServerInput(wxCommandEvent& event);
 #endif
 
 		void UpdateState();
@@ -83,6 +84,8 @@ namespace IngamePreview {
 		wxButton* server_use_btn = nullptr;
 		wxButton* server_scripts_btn = nullptr;
 		wxTextCtrl* server_console = nullptr;
+		wxTextCtrl* server_input = nullptr;
+		wxButton* server_run_btn = nullptr;
 		std::unique_ptr<Server::EmulatorSession> emulator;
 		std::string server_scripts_dir;
 #endif
