@@ -35,6 +35,7 @@ namespace IngamePreview {
 		ID_TOGGLE_EMULATE,
 		ID_SERVER_RELOAD,
 		ID_SERVER_SPAWN,
+		ID_SERVER_USE,
 		ID_UPDATE_TIMER
 	};
 
@@ -66,6 +67,7 @@ namespace IngamePreview {
 		Bind(wxEVT_TOGGLEBUTTON, &IngamePreviewWindow::OnToggleEmulate, this, ID_TOGGLE_EMULATE);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnReloadServerScripts, this, ID_SERVER_RELOAD);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnSpawnMonster, this, ID_SERVER_SPAWN);
+		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnUseExample, this, ID_SERVER_USE);
 #endif
 
 		wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -153,6 +155,10 @@ namespace IngamePreview {
 		server_spawn_btn = new wxButton(this, ID_SERVER_SPAWN, "Spawn", wxDefaultPosition, wxSize(-1, 24));
 		server_spawn_btn->SetToolTip("Spawn a monster next to the player");
 		toolbar_sizer->Add(server_spawn_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+
+		server_use_btn = new wxButton(this, ID_SERVER_USE, "Use", wxDefaultPosition, wxSize(-1, 24));
+		server_use_btn->SetToolTip("Trigger the example action: use item 2554");
+		toolbar_sizer->Add(server_use_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
 #endif
 
 		main_sizer->Add(toolbar_sizer, 0, wxEXPAND | wxALL, 2);
@@ -443,6 +449,23 @@ namespace IngamePreview {
 		}
 		emulator->spawnMonster("Rat", Position(player->x + 2, player->y, player->z));
 		LogServer("Spawned a monster next to the player.", false);
+		canvas->Refresh();
+	}
+
+	void IngamePreviewWindow::OnUseExample(wxCommandEvent&) {
+		if (!emulator || !emulator->isRunning()) {
+			LogServer("Start the emulator first.", true);
+			return;
+		}
+		const Position* player = emulator->playerPosition();
+		if (!player) {
+			return;
+		}
+		// Demo trigger until real "use" and chat surfaces exist: fire the
+		// example action registered for item 2554.
+		constexpr int kExampleItemId = 2554;
+		const bool consumed = emulator->scripts().dispatchUse(emulator->player(), kExampleItemId, *player, 0, *player);
+		LogServer(consumed ? "Triggered the action for item 2554." : "No action registered for item 2554.", !consumed);
 		canvas->Refresh();
 	}
 #endif

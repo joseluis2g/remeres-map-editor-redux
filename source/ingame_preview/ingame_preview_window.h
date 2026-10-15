@@ -41,6 +41,7 @@ namespace IngamePreview {
 		void OnToggleEmulate(wxCommandEvent& event);
 		void OnReloadServerScripts(wxCommandEvent& event);
 		void OnSpawnMonster(wxCommandEvent& event);
+		void OnUseExample(wxCommandEvent& event);
 #endif
 
 		void UpdateState();
@@ -78,6 +79,7 @@ namespace IngamePreview {
 		wxToggleButton* emulate_btn = nullptr;
 		wxButton* server_reload_btn = nullptr;
 		wxButton* server_spawn_btn = nullptr;
+		wxButton* server_use_btn = nullptr;
 		wxTextCtrl* server_console = nullptr;
 		std::unique_ptr<Server::EmulatorSession> emulator;
 		long long last_tick_ms = 0;
