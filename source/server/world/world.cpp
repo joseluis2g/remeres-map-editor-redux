@@ -17,7 +17,9 @@
 
 #include "server/world/world.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdlib>
 
 namespace Server {
 
@@ -100,6 +102,35 @@ namespace Server {
 			}
 		}
 		return true;
+	}
+
+	bool World::isFree(const Position& position) const {
+		if (map && !map->isWalkable(position)) {
+			return false;
+		}
+		for (const Entity& entity : store) {
+			if (entity.alive && entity.position == position) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	Position World::findFreeNear(const Position& origin, int max_radius) const {
+		for (int radius = 0; radius <= max_radius; ++radius) {
+			for (int dx = -radius; dx <= radius; ++dx) {
+				for (int dy = -radius; dy <= radius; ++dy) {
+					if (std::max(std::abs(dx), std::abs(dy)) != radius) {
+						continue;
+					}
+					const Position candidate(origin.x + dx, origin.y + dy, origin.z);
+					if (isFree(candidate)) {
+						return candidate;
+					}
+				}
+			}
+		}
+		return origin;
 	}
 
 	bool World::move(EntityId id, Direction dir, bool force) {

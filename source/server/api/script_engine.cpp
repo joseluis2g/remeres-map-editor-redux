@@ -343,16 +343,34 @@ end
 
 		sol::table game = state.create_named_table("Game");
 
-		game["createMonster"] = [this](const std::string& name, const Position& position) -> LuaEntityRef {
+		game["createMonster"] = [this](const std::string& name, sol::variadic_args va) -> LuaEntityRef {
 			if (!world) {
 				return LuaEntityRef { this, INVALID_ENTITY };
 			}
+
+			// Position is optional: Game.createMonster("Rat") drops one on a free
+			// tile next to the player, so scripts stay short while testing.
+			Position position;
+			bool has_position = false;
+			for (auto value : va) {
+				if (value.is<Position>()) {
+					position = value.as<Position>();
+					has_position = true;
+					break;
+				}
+			}
+			if (!has_position) {
+				const Entity* player = world->get(world->findPlayer());
+				const Position origin = player ? player->position : Position();
+				position = world->findFreeNear(origin, 8);
+			}
+
 			const EntityId id = world->spawn(EntityKind::Monster, name, position);
 			if (Entity* entity = world->get(id)) {
 				entity->health = 100000;
 				entity->max_health = 100000;
 				entity->god = true;
-				entity->look_type = 1;
+				entity->look_type = 21;
 				entity->step_interval_ms = 400;
 			}
 			return LuaEntityRef { this, id };

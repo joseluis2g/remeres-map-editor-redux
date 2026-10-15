@@ -76,6 +76,12 @@ namespace Server {
 		// turn to face the direction). force bypasses walkability checks.
 		bool move(EntityId id, Direction dir, bool force = false);
 
+		// True when nothing alive stands on the tile and the map allows it.
+		bool isFree(const Position& position) const;
+
+		// Nearest free tile to origin (origin first, then outward rings).
+		Position findFreeNear(const Position& origin, int max_radius) const;
+
 		// Advances monster AI by the given wall-clock delta and returns the new
 		// world time in milliseconds.
 		uint64_t advance(uint64_t delta_ms);
