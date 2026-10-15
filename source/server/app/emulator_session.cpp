@@ -20,6 +20,9 @@
 #include "map/basemap.h"
 #include "map/tile.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 namespace Server {
 
 	bool MapWorldAdapter::isWalkable(const Position& position) const {
@@ -49,7 +52,39 @@ namespace Server {
 			player->level = 100;
 			player->health = 100000;
 			player->max_health = 100000;
+			player->look_type = 128;
+			player->look_head = 78;
+			player->look_body = 69;
+			player->look_legs = 58;
+			player->look_feet = 76;
 			player->step_interval_ms = 220;
+		}
+
+		// Seed wandering monsters on nearby walkable tiles so the emulated world
+		// is alive the moment the preview opens. Search outward so a player who
+		// spawns in trees still gets some monsters on open ground.
+		int seeded = 0;
+		for (int radius = 1; radius <= 10 && seeded < 8; ++radius) {
+			for (int dx = -radius; dx <= radius && seeded < 8; ++dx) {
+				for (int dy = -radius; dy <= radius && seeded < 8; ++dy) {
+					if (std::max(std::abs(dx), std::abs(dy)) != radius) {
+						continue;
+					}
+					const Position spot(player_position.x + dx, player_position.y + dy, player_position.z);
+					if (!adapter.isWalkable(spot)) {
+						continue;
+					}
+					const EntityId id = world_runtime.spawn(EntityKind::Monster, "Rat", spot);
+					if (Entity* monster = world_runtime.get(id)) {
+						monster->god = true;
+						monster->health = 100000;
+						monster->max_health = 100000;
+						monster->look_type = 21;
+						monster->step_interval_ms = 400;
+					}
+					++seeded;
+				}
+			}
 		}
 
 		script_engine.setWorld(&world_runtime);

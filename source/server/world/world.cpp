@@ -130,9 +130,14 @@ namespace Server {
 			}
 
 			// Hold one heading for a few steps so monsters visibly roam instead of
-			// twitching back and forth around their spawn tile.
-			const Direction dir = wanderDirection(entity.id, entity.step_count / 3);
-			move(entity.id, dir, false);
+			// twitching back and forth around their spawn tile. If that tile is
+			// blocked (trees, water, another entity), try the other directions so a
+			// monster on any open side still moves instead of freezing.
+			const Direction first = wanderDirection(entity.id, entity.step_count / 3);
+			bool moved = move(entity.id, first, false);
+			for (uint8_t i = 1; i < 4 && !moved; ++i) {
+				moved = move(entity.id, static_cast<Direction>((static_cast<uint8_t>(first) + i) & 3u), false);
+			}
 			++entity.step_count;
 			entity.next_action_ms = world_time_ms + entity.step_interval_ms;
 		}
