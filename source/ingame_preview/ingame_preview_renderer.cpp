@@ -84,8 +84,9 @@ namespace IngamePreview {
 		options.SetIngame();
 		if (server_world) {
 			// The emulator draws its own (moving) entities, so hide the static
-			// creature sprites baked into the map tiles to avoid duplicates.
+			// creature sprites and the spawn markers baked into the map tiles.
 			options.show_creatures = false;
+			options.show_spawns = false;
 		}
 		options.show_lights = lighting_enabled;
 		options.show_shade = g_settings.getBoolean(Config::SHOW_SHADE);
@@ -217,7 +218,9 @@ namespace IngamePreview {
 						const Outfit entity_outfit(entity.look_type, entity.look_head, entity.look_body, entity.look_legs, entity.look_feet, entity.look_addons);
 						creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), entity_x, entity_y - entity_elevation, entity_outfit, static_cast<Direction>(static_cast<uint8_t>(entity.direction)), CreatureDrawOptions {
 							.ingame = true,
-							.animationPhase = is_local ? animation_phase : 0,
+							// Staggered 2-frame walk cycle so every creature animates
+							// as it steps, offset per id so they are not in lockstep.
+							.animationPhase = 1 + static_cast<int>(((server_world->time() / 160) + entity.id) & 1u),
 							.light_buffer = draw_lights ? light_buffer.get() : nullptr,
 							.view = &view,
 							.preview_local_player = is_local,
@@ -250,48 +253,54 @@ namespace IngamePreview {
 		}
 
 		// Draw Names
-		if (creature_name_drawer && vg) {
+		if (vg) {
 			TextRenderer::BeginFrame(vg, viewport_width, viewport_height, 1.0f); // Ingame preview doesn't use scale factor yet
 
-			// 1. Draw creatures on map
-			creature_name_drawer->draw(vg, view);
+			if (creature_name_drawer) {
+				creature_name_drawer->draw(vg, view);
+			}
 
-			// 2. Draw our own label at precise center
-			if (vg) {
+			const auto draw_label = [vg](float sx, float sy, const std::string& text) {
+				if (text.empty()) {
+					return;
+				}
 				nvgSave(vg);
-				float fontSize = 11.0f;
-				nvgFontSize(vg, fontSize);
+				nvgFontSize(vg, 11.0f);
 				nvgFontFace(vg, "sans");
 				nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_BOTTOM);
 
-				// Total elevation offset was calculated above.
-				// For the label to stay synced, we should probably fetch it again or store it.
-				// Since we are at the center of the screen, we can just use screen-relative coords.
-				float screenCenterX = static_cast<float>(viewport_width) / 2.0f;
-				float screenCenterY = static_cast<float>(viewport_height) / 2.0f;
-
-				// Fetch elevation again to be precise
-				int elevation_offset = GetTileElevationOffset(map.getTile(camera_pos));
-
-				float labelY = screenCenterY - (16.0f + static_cast<float>(elevation_offset)) / zoom - 2.0f;
-
-				std::string name = preview_name;
-				float textBounds[4];
-				nvgTextBounds(vg, 0, 0, name.c_str(), nullptr, textBounds);
-				float textWidth = textBounds[2] - textBounds[0];
-				float textHeight = textBounds[3] - textBounds[1];
-
-				float paddingX = 4.0f;
-				float paddingY = 2.0f;
+				float bounds[4];
+				nvgTextBounds(vg, 0, 0, text.c_str(), nullptr, bounds);
+				const float text_width = bounds[2] - bounds[0];
+				const float text_height = bounds[3] - bounds[1];
+				const float padding_x = 4.0f;
+				const float padding_y = 2.0f;
 
 				nvgBeginPath(vg);
-				nvgRoundedRect(vg, screenCenterX - textWidth / 2.0f - paddingX, labelY - textHeight - paddingY * 2.0f, textWidth + paddingX * 2.0f, textHeight + paddingY * 2.0f, 3.0f);
+				nvgRoundedRect(vg, sx - text_width / 2.0f - padding_x, sy - text_height - padding_y * 2.0f, text_width + padding_x * 2.0f, text_height + padding_y * 2.0f, 3.0f);
 				nvgFillColor(vg, nvgRGBA(0, 0, 0, 160));
 				nvgFill(vg);
 
 				nvgFillColor(vg, nvgRGBA(255, 255, 255, 255));
-				nvgText(vg, screenCenterX, labelY - paddingY, name.c_str(), nullptr);
+				nvgText(vg, sx, sy - padding_y, text.c_str(), nullptr);
 				nvgRestore(vg);
+			};
+
+			const float half_w = static_cast<float>(viewport_width) / 2.0f;
+			const float half_h = static_cast<float>(viewport_height) / 2.0f;
+			if (server_world) {
+				// Name badge above every emulated entity on the current floor.
+				for (const Server::Entity& entity : server_world->entities()) {
+					if (!entity.alive || entity.position.z != camera_pos.z) {
+						continue;
+					}
+					const float sx = half_w + static_cast<float>(entity.position.x - camera_pos.x) * TILE_SIZE / zoom;
+					const float sy = half_h + static_cast<float>(entity.position.y - camera_pos.y) * TILE_SIZE / zoom - 18.0f / zoom;
+					draw_label(sx, sy, entity.name);
+				}
+			} else {
+				const int elevation_offset = GetTileElevationOffset(map.getTile(camera_pos));
+				draw_label(half_w, half_h - (16.0f + static_cast<float>(elevation_offset)) / zoom - 2.0f, preview_name);
 			}
 			TextRenderer::EndFrame(vg);
 		}
