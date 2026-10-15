@@ -11,6 +11,7 @@
 #include "rendering/ui/map_display.h"
 #include "rendering/core/light_defaults.h"
 #include <cmath>
+#include <filesystem>
 #include <wx/tglbtn.h>
 
 #ifdef RME_WITH_LUA
@@ -392,7 +393,8 @@ namespace IngamePreview {
 		});
 
 		const Position spawn = canvas->GetCameraPosition();
-		const std::string scripts_dir = g_luaScripts.getScriptsDirectory() + "/server";
+		const std::filesystem::path server_scripts = std::filesystem::path(g_luaScripts.getScriptsDirectory()).parent_path() / "server-scripts";
+		const std::string scripts_dir = server_scripts.string();
 		if (!emulator->start(&editor->map, spawn, scripts_dir, current_name.ToStdString())) {
 			emulate_btn->SetValue(false);
 			LogServer("Failed to start the server emulator.", true);
