@@ -216,9 +216,10 @@ enum ToolBarID {
 	TOOLBAR_LIGHT
 };
 
-// Script Menu actions
+// Dynamic menu id space (offsets relative to MAIN_FRAME_MENU).
+// Must stay clear of MenuBar::ActionID (0..128) and below MAP_WINDOW_HSCROLL (+1000).
 enum ScriptMenuID {
-	SCRIPTS_FIRST = TOOLBAR_LIGHT + 100,
+	SCRIPTS_FIRST = 400,
 	SCRIPTS_LAST = SCRIPTS_FIRST + 100,
 
 	SHOW_CUSTOM_FIRST,
