@@ -20,6 +20,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <utility>
 #include <spdlog/spdlog.h>
 
 namespace {
@@ -296,32 +297,9 @@ void LuaEngine::registerBaseLibraries() {
 }
 
 void LuaEngine::setPrintCallback(PrintCallback callback) {
-	printCallback = callback;
-
-	// Re-register print function with new callback
-	lua["print"] = [this](sol::variadic_args va) {
-		std::ostringstream oss;
-		bool first = true;
-		for (auto v : va) {
-			if (!first) {
-				oss << "\t";
-			}
-			first = false;
-
-			sol::state_view lua(v.lua_state());
-			sol::function tostring = lua["tostring"];
-			std::string str = tostring(v);
-			oss << str;
-		}
-
-		std::string output = oss.str();
-
-		if (printCallback) {
-			printCallback(output);
-		} else {
-			std::cout << "[Lua] " << output << std::endl;
-		}
-	};
+	// The registered print function reads this member on every call, so assigning
+	// here is enough; registerBaseLibraries installs the single implementation.
+	printCallback = std::move(callback);
 }
 
 bool LuaEngine::executeFile(const std::string& filepath) {
