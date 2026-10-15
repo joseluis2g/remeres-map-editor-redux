@@ -29,6 +29,7 @@ namespace IngamePreview {
 		void OnPaint(wxPaintEvent& event);
 		void OnSize(wxSizeEvent& event);
 		void OnMouseMove(wxMouseEvent& event);
+		void OnMouseLeftDown(wxMouseEvent& event);
 		void OnKeyDown(wxKeyEvent& event);
 		void OnTimer(wxTimerEvent& event);
 		void OnEraseBackground(wxEraseEvent& event) { }
@@ -69,6 +70,10 @@ namespace IngamePreview {
 		void SetInputHandler(std::function<bool(Direction dir, bool ctrl)> handler) {
 			emulator_input = std::move(handler);
 		}
+		// Receives the map tile under a left click in the preview.
+		void SetTileClickHandler(std::function<void(const Position&)> handler) {
+			tile_click = std::move(handler);
+		}
 		// Called from the 60 Hz canvas timer with the elapsed milliseconds, so
 		// the emulated world advances exactly when the preview repaints.
 		void SetEmulatorTick(std::function<void(uint64_t)> tick) {
@@ -89,6 +94,7 @@ namespace IngamePreview {
 		const Server::World* server_world = nullptr;
 		Server::EntityId server_player = Server::INVALID_ENTITY;
 		std::function<bool(Direction, bool)> emulator_input;
+		std::function<void(const Position&)> tile_click;
 		std::function<void(uint64_t)> emulator_tick;
 		long long last_emulator_tick_ms = 0;
 

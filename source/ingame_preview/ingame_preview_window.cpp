@@ -17,6 +17,8 @@
 #ifdef RME_WITH_LUA
 #include "server/app/emulator_session.h"
 #include "lua/lua_script_manager.h"
+#include "game/item.h"
+#include "map/tile.h"
 #endif
 
 namespace IngamePreview {
@@ -34,9 +36,7 @@ namespace IngamePreview {
 		ID_VIEWPORT_H_DOWN,
 		ID_TOGGLE_EMULATE,
 		ID_SERVER_RELOAD,
-		ID_SERVER_SPAWN,
-		ID_SERVER_USE,
-		ID_SERVER_SCRIPTS,
+		ID_SERVER_RUN_SCRIPT,
 		ID_SERVER_RUN,
 		ID_UPDATE_TIMER
 	};
@@ -68,9 +68,7 @@ namespace IngamePreview {
 #ifdef RME_WITH_LUA
 		Bind(wxEVT_TOGGLEBUTTON, &IngamePreviewWindow::OnToggleEmulate, this, ID_TOGGLE_EMULATE);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnReloadServerScripts, this, ID_SERVER_RELOAD);
-		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnSpawnMonster, this, ID_SERVER_SPAWN);
-		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnUseExample, this, ID_SERVER_USE);
-		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnOpenServerScripts, this, ID_SERVER_SCRIPTS);
+		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnRunServerScript, this, ID_SERVER_RUN_SCRIPT);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnRunServerInput, this, ID_SERVER_RUN);
 		if (server_input) {
 			server_input->Bind(wxEVT_TEXT_ENTER, &IngamePreviewWindow::OnRunServerInput, this);
@@ -159,17 +157,13 @@ namespace IngamePreview {
 		server_reload_btn->SetToolTip("Reload the server scripts");
 		toolbar_sizer->Add(server_reload_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
 
-		server_spawn_btn = new wxButton(this, ID_SERVER_SPAWN, "Spawn", wxDefaultPosition, wxSize(-1, 24));
-		server_spawn_btn->SetToolTip("Spawn a monster next to the player");
-		toolbar_sizer->Add(server_spawn_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+		server_script_choice = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxSize(160, -1));
+		server_script_choice->SetToolTip("Server scripts found in server-scripts/");
+		toolbar_sizer->Add(server_script_choice, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
 
-		server_use_btn = new wxButton(this, ID_SERVER_USE, "Use", wxDefaultPosition, wxSize(-1, 24));
-		server_use_btn->SetToolTip("Trigger the example action: use item 2554");
-		toolbar_sizer->Add(server_use_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
-
-		server_scripts_btn = new wxButton(this, ID_SERVER_SCRIPTS, "Scripts", wxDefaultPosition, wxSize(-1, 24));
-		server_scripts_btn->SetToolTip("Open the server-scripts folder");
-		toolbar_sizer->Add(server_scripts_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+		server_run_script_btn = new wxButton(this, ID_SERVER_RUN_SCRIPT, "Run script", wxDefaultPosition, wxSize(-1, 24));
+		server_run_script_btn->SetToolTip("Run the selected script file against the running emulator");
+		toolbar_sizer->Add(server_run_script_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
 #endif
 
 		main_sizer->Add(toolbar_sizer, 0, wxEXPAND | wxALL, 2);
@@ -387,6 +381,7 @@ namespace IngamePreview {
 			if (canvas) {
 				canvas->SetServerWorld(nullptr, Server::INVALID_ENTITY);
 				canvas->SetInputHandler(nullptr);
+				canvas->SetTileClickHandler(nullptr);
 				canvas->SetEmulatorTick(nullptr);
 				canvas->Refresh();
 			}
@@ -423,7 +418,9 @@ namespace IngamePreview {
 		}
 
 		server_scripts_dir = scripts_dir;
+		RefreshServerScriptList();
 		canvas->SetServerWorld(&emulator->world(), emulator->player());
+		canvas->SetTileClickHandler([this](const Position& position) { HandleUseAt(position); });
 		canvas->SetInputHandler([this](Direction dir, bool ctrl) -> bool {
 			if (!emulator || !emulator->isRunning()) {
 				return false;
@@ -459,45 +456,50 @@ namespace IngamePreview {
 		}
 	}
 
-	void IngamePreviewWindow::OnSpawnMonster(wxCommandEvent&) {
+	void IngamePreviewWindow::OnRunServerScript(wxCommandEvent&) {
 		if (!emulator || !emulator->isRunning()) {
 			LogServer("Start the emulator first.", true);
 			return;
 		}
-		const Position* player = emulator->playerPosition();
-		if (!player) {
+		if (!server_script_choice) {
 			return;
 		}
-		emulator->spawnMonster("Rat", Position(player->x + 2, player->y, player->z));
-		LogServer("Spawned a monster next to the player.", false);
+		const int selection = server_script_choice->GetSelection();
+		if (selection == wxNOT_FOUND || static_cast<size_t>(selection) >= server_script_paths.size()) {
+			LogServer("Select a script first.", true);
+			return;
+		}
+		const std::string& path = server_script_paths[selection];
+		if (emulator->scripts().executeFile(path)) {
+			LogServer("Ran script: " + path, false);
+		} else {
+			LogServer("Script error: " + emulator->scripts().getLastError(), true);
+		}
 		canvas->Refresh();
 	}
 
-	void IngamePreviewWindow::OnUseExample(wxCommandEvent&) {
-		if (!emulator || !emulator->isRunning()) {
-			LogServer("Start the emulator first.", true);
+	void IngamePreviewWindow::RefreshServerScriptList() {
+		if (!server_script_choice) {
 			return;
 		}
-		const Position* player = emulator->playerPosition();
-		if (!player) {
-			return;
-		}
-		// Demo trigger until real "use" and chat surfaces exist: fire the
-		// example action registered for item 2554.
-		constexpr int kExampleItemId = 2554;
-		const bool consumed = emulator->scripts().dispatchUse(emulator->player(), kExampleItemId, *player, 0, *player);
-		LogServer(consumed ? "Triggered the action for item 2554." : "No action registered for item 2554.", !consumed);
-		canvas->Refresh();
-	}
+		server_script_choice->Clear();
+		server_script_paths.clear();
 
-	void IngamePreviewWindow::OnOpenServerScripts(wxCommandEvent&) {
-		std::string directory = server_scripts_dir;
-		if (directory.empty()) {
-			directory = (std::filesystem::path(g_luaScripts.getScriptsDirectory()).parent_path() / "server-scripts").string();
+		std::error_code error;
+		if (!server_scripts_dir.empty() && std::filesystem::is_directory(server_scripts_dir, error)) {
+			for (const auto& entry : std::filesystem::recursive_directory_iterator(server_scripts_dir, error)) {
+				if (entry.is_regular_file() && entry.path().extension() == ".lua") {
+					server_script_paths.push_back(entry.path().string());
+				}
+			}
+			std::sort(server_script_paths.begin(), server_script_paths.end());
+			for (const std::string& file : server_script_paths) {
+				server_script_choice->Append(wxString::FromUTF8(std::filesystem::path(file).filename().string()));
+			}
 		}
-		wxFileName::Mkdir(wxString::FromUTF8(directory), wxS_DIR_DEFAULT, wxPATH_MKDIR_FULL);
-		wxLaunchDefaultApplication(wxString::FromUTF8(directory));
-		LogServer("Server scripts folder: " + directory, false);
+		if (!server_script_paths.empty()) {
+			server_script_choice->SetSelection(0);
+		}
 	}
 
 	void IngamePreviewWindow::OnRunServerInput(wxCommandEvent&) {
@@ -528,6 +530,34 @@ namespace IngamePreview {
 			}
 		}
 		server_input->SelectAll();
+	}
+
+	void IngamePreviewWindow::HandleUseAt(const Position& position) {
+		if (!emulator || !emulator->isRunning()) {
+			return;
+		}
+		MapTab* tab = g_gui.GetCurrentMapTab();
+		Editor* editor = tab ? tab->GetEditor() : nullptr;
+		if (!editor) {
+			return;
+		}
+		const Tile* tile = editor->map.getTile(position);
+		if (!tile) {
+			return;
+		}
+
+		const Item* item = tile->getTopItem();
+		const int item_id = item ? static_cast<int>(item->getID()) : 0;
+		const std::string where = std::to_string(position.x) + ":" + std::to_string(position.y) + ":" + std::to_string(position.z);
+		if (item_id == 0) {
+			LogServer("Used empty tile " + where, false);
+			return;
+		}
+
+		const Position* from = emulator->playerPosition();
+		const bool consumed = emulator->scripts().dispatchUse(emulator->player(), item_id, from ? *from : position, item_id, position);
+		LogServer("Use item " + std::to_string(item_id) + " at " + where + (consumed ? " (handled)" : " (no action)"), !consumed);
+		canvas->Refresh();
 	}
 #endif
 

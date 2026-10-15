@@ -5,6 +5,8 @@
 #include "game/outfit.h"
 #include "rendering/core/light_defaults.h"
 #include <memory>
+#include <string>
+#include <vector>
 
 class Editor;
 
@@ -40,9 +42,7 @@ namespace IngamePreview {
 #ifdef RME_WITH_LUA
 		void OnToggleEmulate(wxCommandEvent& event);
 		void OnReloadServerScripts(wxCommandEvent& event);
-		void OnSpawnMonster(wxCommandEvent& event);
-		void OnUseExample(wxCommandEvent& event);
-		void OnOpenServerScripts(wxCommandEvent& event);
+		void OnRunServerScript(wxCommandEvent& event);
 		void OnRunServerInput(wxCommandEvent& event);
 #endif
 
@@ -77,17 +77,19 @@ namespace IngamePreview {
 
 #ifdef RME_WITH_LUA
 		void LogServer(const std::string& message, bool is_error);
+		void RefreshServerScriptList();
+		void HandleUseAt(const Position& position);
 
 		wxToggleButton* emulate_btn = nullptr;
 		wxButton* server_reload_btn = nullptr;
-		wxButton* server_spawn_btn = nullptr;
-		wxButton* server_use_btn = nullptr;
-		wxButton* server_scripts_btn = nullptr;
+		wxChoice* server_script_choice = nullptr;
+		wxButton* server_run_script_btn = nullptr;
 		wxTextCtrl* server_console = nullptr;
 		wxTextCtrl* server_input = nullptr;
 		wxButton* server_run_btn = nullptr;
 		std::unique_ptr<Server::EmulatorSession> emulator;
 		std::string server_scripts_dir;
+		std::vector<std::string> server_script_paths;
 #endif
 	};
 

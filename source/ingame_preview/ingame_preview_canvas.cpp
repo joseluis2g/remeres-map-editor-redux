@@ -66,6 +66,7 @@ namespace IngamePreview {
 		Bind(wxEVT_PAINT, &IngamePreviewCanvas::OnPaint, this);
 		Bind(wxEVT_SIZE, &IngamePreviewCanvas::OnSize, this);
 		Bind(wxEVT_MOTION, &IngamePreviewCanvas::OnMouseMove, this);
+		Bind(wxEVT_LEFT_DOWN, &IngamePreviewCanvas::OnMouseLeftDown, this);
 		Bind(wxEVT_KEY_DOWN, &IngamePreviewCanvas::OnKeyDown, this);
 		Bind(wxEVT_TIMER, &IngamePreviewCanvas::OnTimer, this);
 		Bind(wxEVT_ERASE_BACKGROUND, &IngamePreviewCanvas::OnEraseBackground, this);
@@ -96,6 +97,38 @@ namespace IngamePreview {
 
 	void IngamePreviewCanvas::OnMouseMove(wxMouseEvent& event) {
 		event.Skip();
+	}
+
+	void IngamePreviewCanvas::OnMouseLeftDown(wxMouseEvent& event) {
+		if (!tile_click) {
+			event.Skip();
+			return;
+		}
+
+		// The preview always draws the viewport centred on the camera, so a click
+		// maps back to a tile by its fraction across the drawn view rect.
+		const wxSize size = GetClientSize();
+		const float content_w = viewport_width_tiles * 32.0f;
+		const float content_h = viewport_height_tiles * 32.0f;
+		if (content_w <= 0.1f || content_h <= 0.1f || size.x <= 1 || size.y <= 1) {
+			return;
+		}
+
+		const float scale = std::min(static_cast<float>(size.x) / content_w, static_cast<float>(size.y) / content_h);
+		const float view_w = content_w * scale;
+		const float view_h = content_h * scale;
+		const float view_x = (size.x - view_w) * 0.5f;
+		const float view_y = (size.y - view_h) * 0.5f;
+
+		const float fx = (event.GetX() - view_x) / view_w;
+		const float fy = (event.GetY() - view_y) / view_h;
+		if (fx < 0.0f || fx >= 1.0f || fy < 0.0f || fy >= 1.0f) {
+			return;
+		}
+
+		const int tile_x = camera_pos.x - viewport_width_tiles / 2 + static_cast<int>(fx * viewport_width_tiles);
+		const int tile_y = camera_pos.y - viewport_height_tiles / 2 + static_cast<int>(fy * viewport_height_tiles);
+		tile_click(Position(tile_x, tile_y, camera_pos.z));
 	}
 
 	void IngamePreviewCanvas::OnKeyDown(wxKeyEvent& event) {
