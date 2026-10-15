@@ -521,8 +521,9 @@ namespace IngamePreview {
 				LogServer("No talk action matched: " + line, true);
 			}
 		} else {
-			// Raw Lua line, evaluated in the server engine.
-			if (!emulator->scripts().executeString(line, "=console")) {
+			// Raw Lua line, evaluated in the server engine (REPL-style: the
+			// result of an expression is printed).
+			if (!emulator->scripts().executeConsoleLine(line)) {
 				LogServer("Lua error: " + emulator->scripts().getLastError(), true);
 			}
 		}

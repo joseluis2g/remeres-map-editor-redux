@@ -362,7 +362,9 @@ end
 			if (!has_position) {
 				const Entity* player = world->get(world->findPlayer());
 				const Position origin = player ? player->position : Position();
-				position = world->findFreeNear(origin, 8);
+				const Direction facing = player ? player->direction : Direction::South;
+				const Position in_front = step(origin, facing);
+				position = world->isFree(in_front) ? in_front : world->findFreeNear(origin, 8);
 			}
 
 			const EntityId id = world->spawn(EntityKind::Monster, name, position);
@@ -529,6 +531,44 @@ end
 			return false;
 		}
 		return runChunk(code, chunk_name);
+	}
+
+	bool ScriptEngine::executeConsoleLine(const std::string& line) {
+		if (!initialized) {
+			last_error = "Script engine not initialized";
+			return false;
+		}
+
+		// Try to evaluate the line as an expression so `Game.getWorldTime()` (and
+		// any function call) prints its value like a REPL. If it is not a valid
+		// expression, fall back to running it as statements.
+		const std::string expression = "return " + line;
+		sol::load_result loaded = state.load(expression, "=console");
+		if (!loaded.valid()) {
+			return runChunk(line, "=console");
+		}
+
+		sol::protected_function chunk = loaded;
+		sol::protected_function_result result = chunk();
+		if (!result.valid()) {
+			sol::error error = result;
+			last_error = error.what();
+			log(last_error, true);
+			return false;
+		}
+
+		if (result.return_count() > 0) {
+			try {
+				sol::object value = result.get<sol::object>();
+				if (value.get_type() != sol::type::nil) {
+					sol::state_view view(state.lua_state());
+					log(view["tostring"](value).get<std::string>(), false);
+				}
+			} catch (const sol::error& error) {
+				last_error = error.what();
+			}
+		}
+		return true;
 	}
 
 	bool ScriptEngine::executeFile(const std::string& path) {

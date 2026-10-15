@@ -107,6 +107,10 @@ namespace Server {
 		bool reloadScripts();
 		bool executeFile(const std::string& path);
 		bool executeString(const std::string& code, const std::string& chunk_name = "chunk");
+		// REPL-style evaluation for the preview console: evaluates the line as an
+		// expression and prints its result when possible, otherwise runs it as
+		// statements. Returns false on error.
+		bool executeConsoleLine(const std::string& line);
 
 		const std::string& getLastError() const {
 			return last_error;
