@@ -18,6 +18,7 @@
 #include "server/app/emulator_session.h"
 
 #include "game/creature.h"
+#include "game/creatures.h"
 #include "game/outfit.h"
 #include "map/basemap.h"
 #include "map/tile.h"
@@ -95,6 +96,20 @@ namespace Server {
 		populateFromMap(player_position, 18);
 
 		script_engine.setWorld(&world_runtime);
+		script_engine.setMonsterLookup([](const std::string& name, Server::MonsterInfo& out) {
+			CreatureType* type = g_creatures[name];
+			if (!type) {
+				return false;
+			}
+			out.look_type = static_cast<uint16_t>(type->outfit.lookType);
+			out.look_head = static_cast<uint8_t>(type->outfit.lookHead);
+			out.look_body = static_cast<uint8_t>(type->outfit.lookBody);
+			out.look_legs = static_cast<uint8_t>(type->outfit.lookLegs);
+			out.look_feet = static_cast<uint8_t>(type->outfit.lookFeet);
+			out.look_addons = static_cast<uint16_t>(type->outfit.lookAddon);
+			out.is_npc = type->isNpc;
+			return true;
+		});
 		if (!script_engine.initialize()) {
 			return false;
 		}

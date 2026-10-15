@@ -338,6 +338,13 @@ end
 				if (Entity* entity = ref.resolve()) {
 					entity->alive = false;
 				}
+			},
+			sol::meta_function::to_string, [](const LuaEntityRef& ref) {
+				const Entity* entity = ref.resolve();
+				if (!entity) {
+					return std::string("Creature(none)");
+				}
+				return entity->name + " #" + std::to_string(entity->id) + " @ " + std::to_string(entity->position.x) + ":" + std::to_string(entity->position.y) + ":" + std::to_string(entity->position.z);
 			}
 		);
 
@@ -374,6 +381,19 @@ end
 				entity->god = true;
 				entity->look_type = 21;
 				entity->step_interval_ms = 400;
+
+				MonsterInfo info;
+				if (monster_lookup && monster_lookup(name, info)) {
+					entity->look_type = info.look_type;
+					entity->look_head = info.look_head;
+					entity->look_body = info.look_body;
+					entity->look_legs = info.look_legs;
+					entity->look_feet = info.look_feet;
+					entity->look_addons = info.look_addons;
+					if (info.is_npc) {
+						entity->kind = EntityKind::Npc;
+					}
+				}
 			}
 			return LuaEntityRef { this, id };
 		};

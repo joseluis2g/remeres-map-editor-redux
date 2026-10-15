@@ -71,6 +71,20 @@ namespace Server {
 		Entity* resolve() const;
 	};
 
+	// Optional hook so the app can resolve monster names to outfits from the
+	// editor's creature registry, keeping this engine headless-friendly.
+	struct MonsterInfo {
+		uint16_t look_type = 0;
+		uint8_t look_head = 0;
+		uint8_t look_body = 0;
+		uint8_t look_legs = 0;
+		uint8_t look_feet = 0;
+		uint16_t look_addons = 0;
+		uint32_t health = 100;
+		bool is_npc = false;
+	};
+	using MonsterLookup = std::function<bool(const std::string& name, MonsterInfo& out)>;
+
 	// Headless Canary-flavoured scripting engine. It owns its own Lua state and
 	// never shares the editor's Lua API, so server scripts cannot reach `app`,
 	// Dialog, HTTP, the map editor, etc.
@@ -88,6 +102,9 @@ namespace Server {
 		}
 		World* getWorld() const {
 			return world;
+		}
+		void setMonsterLookup(MonsterLookup lookup) {
+			monster_lookup = std::move(lookup);
 		}
 
 		void setOutputCallback(OutputCallback callback) {
@@ -150,6 +167,7 @@ namespace Server {
 		sol::state state;
 		World* world = nullptr;
 		OutputCallback output_callback;
+		MonsterLookup monster_lookup;
 		bool initialized = false;
 		std::string last_error;
 		std::string script_directory;
