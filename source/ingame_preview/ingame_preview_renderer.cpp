@@ -197,7 +197,7 @@ namespace IngamePreview {
 			visitVisibleNodes([&](const TileLocation* location, int draw_x, int draw_y) {
 				tile_renderer->DrawTile(*sprite_batch, location, ctx, draw_x, draw_y);
 
-				if (creature_name_drawer && z == camera_pos.z) {
+				if (!server_world && creature_name_drawer && z == camera_pos.z) {
 					if (const Tile* tile = location->get(); tile && tile->creature) {
 						creature_name_drawer->addLabel(location->getPosition(), tile->creature->getName(), tile->creature.get());
 					}

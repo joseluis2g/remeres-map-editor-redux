@@ -440,6 +440,7 @@ namespace IngamePreview {
 				emulator->update(delta_ms);
 			}
 		});
+		canvas->SetFocus();
 		LogServer("Server emulator started (scripts: " + scripts_dir + ").", false);
 		canvas->Refresh();
 	}

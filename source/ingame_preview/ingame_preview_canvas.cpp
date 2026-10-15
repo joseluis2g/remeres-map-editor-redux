@@ -100,6 +100,9 @@ namespace IngamePreview {
 	}
 
 	void IngamePreviewCanvas::OnMouseLeftDown(wxMouseEvent& event) {
+		// Take keyboard focus so arrow keys drive the emulated player instead of
+		// whatever control was focused last.
+		SetFocus();
 		if (!tile_click) {
 			event.Skip();
 			return;

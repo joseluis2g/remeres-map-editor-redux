@@ -68,7 +68,7 @@ namespace Server {
 		// is alive the moment the preview opens. Search outward so a player who
 		// spawns in trees still gets some monsters on open ground.
 		int seeded = 0;
-		for (int radius = 1; radius <= 10 && seeded < 8; ++radius) {
+		for (int radius = 2; radius <= 10 && seeded < 8; ++radius) {
 			for (int dx = -radius; dx <= radius && seeded < 8; ++dx) {
 				for (int dy = -radius; dy <= radius && seeded < 8; ++dy) {
 					if (std::max(std::abs(dx), std::abs(dy)) != radius) {
@@ -141,6 +141,10 @@ namespace Server {
 		}
 		for (int dx = -radius; dx <= radius; ++dx) {
 			for (int dy = -radius; dy <= radius; ++dy) {
+				// Keep the tiles next to the player clear so they can still walk.
+				if (std::max(std::abs(dx), std::abs(dy)) <= 1) {
+					continue;
+				}
 				const Position position(center.x + dx, center.y + dy, center.z);
 				const Tile* tile = map->getTile(position);
 				if (!tile || !tile->creature) {
