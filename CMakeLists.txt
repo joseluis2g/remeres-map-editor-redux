@@ -176,5 +176,26 @@ endif()
 
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT "rme")
 
+# ---------------------------------------------------------------------------
+# In-game server emulator: headless runtime core.
+# Deliberately free of wxWidgets and the editor singletons so it can be built
+# and tested without the GUI (see tests/test_server_core.cpp).
+# ---------------------------------------------------------------------------
+if(RME_WITH_LUA)
+	set(rme_server_core_SRC
+		${CMAKE_CURRENT_SOURCE_DIR}/source/server/world/world.cpp
+	)
+	add_library(rme_server_core STATIC ${rme_server_core_SRC})
+	set_target_properties(rme_server_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+	target_include_directories(rme_server_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/source)
+	target_link_libraries(rme PRIVATE rme_server_core)
+
+	enable_testing()
+	add_executable(test_server_core ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_server_core.cpp)
+	set_target_properties(test_server_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+	target_link_libraries(test_server_core PRIVATE rme_server_core)
+	add_test(NAME server_core COMMAND test_server_core)
+endif()
+
 
 

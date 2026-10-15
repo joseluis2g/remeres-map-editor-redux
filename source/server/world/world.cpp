@@ -1,0 +1,141 @@
+//////////////////////////////////////////////////////////////////////
+// This file is part of Remere's Map Editor
+//////////////////////////////////////////////////////////////////////
+// Remere's Map Editor is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Remere's Map Editor is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. If not, see <http://www.gnu.org/licenses/>.
+//////////////////////////////////////////////////////////////////////
+
+#include "server/world/world.h"
+
+#include <cstddef>
+
+namespace Server {
+
+	namespace {
+		// Cheap deterministic mix so monsters wander reproducibly without rand().
+		Direction wanderDirection(EntityId id, uint32_t step) {
+			uint32_t h = id * 2654435761u + step * 2246822519u;
+			h ^= h >> 15;
+			h *= 0x2c1b3c6du;
+			h ^= h >> 12;
+			return static_cast<Direction>(h & 3u);
+		}
+	} // namespace
+
+	void World::clear() {
+		store.clear();
+		next_id = 1;
+		world_time_ms = 0;
+	}
+
+	EntityId World::spawn(EntityKind kind, std::string name, const Position& position) {
+		Entity entity;
+		entity.id = next_id++;
+		entity.kind = kind;
+		entity.name = std::move(name);
+		entity.position = position;
+		// The first action fires on the next advance inside this window.
+		entity.next_action_ms = world_time_ms;
+		store.push_back(std::move(entity));
+		return store.back().id;
+	}
+
+	Entity* World::get(EntityId id) {
+		for (Entity& entity : store) {
+			if (entity.id == id) {
+				return &entity;
+			}
+		}
+		return nullptr;
+	}
+
+	const Entity* World::get(EntityId id) const {
+		for (const Entity& entity : store) {
+			if (entity.id == id) {
+				return &entity;
+			}
+		}
+		return nullptr;
+	}
+
+	EntityId World::findPlayer() const {
+		for (const Entity& entity : store) {
+			if (entity.isPlayer()) {
+				return entity.id;
+			}
+		}
+		return INVALID_ENTITY;
+	}
+
+	std::size_t World::aliveCount(EntityKind kind) const {
+		std::size_t count = 0;
+		for (const Entity& entity : store) {
+			if (entity.alive && entity.kind == kind) {
+				++count;
+			}
+		}
+		return count;
+	}
+
+	bool World::canStepTo(const Position& from, const Position& to) const {
+		if (to == from) {
+			return false;
+		}
+		if (map && !map->isWalkable(to)) {
+			return false;
+		}
+		for (const Entity& entity : store) {
+			if (entity.alive && entity.position == to) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	bool World::move(EntityId id, Direction dir, bool force) {
+		Entity* entity = get(id);
+		if (!entity || !entity->alive) {
+			return false;
+		}
+
+		entity->direction = dir;
+		const Position target = step(entity->position, dir);
+		if (!force && !canStepTo(entity->position, target)) {
+			return false;
+		}
+
+		entity->position = target;
+		return true;
+	}
+
+	uint64_t World::advance(uint64_t delta_ms) {
+		world_time_ms += delta_ms;
+
+		for (Entity& entity : store) {
+			if (!entity.alive || !entity.isMonster()) {
+				continue;
+			}
+			if (world_time_ms < entity.next_action_ms) {
+				continue;
+			}
+
+			const Direction dir = wanderDirection(entity.id, entity.step_count);
+			move(entity.id, dir, false);
+			++entity.step_count;
+			entity.next_action_ms = world_time_ms + entity.step_interval_ms;
+		}
+
+		return world_time_ms;
+	}
+
+} // namespace Server
