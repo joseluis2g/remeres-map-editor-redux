@@ -17,6 +17,8 @@
 
 #include "server/app/emulator_session.h"
 
+#include "game/creature.h"
+#include "game/outfit.h"
 #include "map/basemap.h"
 #include "map/tile.h"
 
@@ -43,6 +45,7 @@ namespace Server {
 	bool EmulatorSession::start(const BaseMap* map, const Position& player_position, const std::string& scripts_directory, const std::string& player_name) {
 		stop();
 
+		this->map = map;
 		adapter.setMap(map);
 		world_runtime.setMap(&adapter);
 
@@ -87,6 +90,10 @@ namespace Server {
 			}
 		}
 
+		// Bring the map's own creature spawns near the player to life, so the
+		// monsters already placed on the map move instead of standing still.
+		populateFromMap(player_position, 18);
+
 		script_engine.setWorld(&world_runtime);
 		if (!script_engine.initialize()) {
 			return false;
@@ -108,8 +115,39 @@ namespace Server {
 		script_engine.dispatchShutdown();
 		script_engine.shutdown();
 		world_runtime.clear();
+		map = nullptr;
 		player_id = INVALID_ENTITY;
 		running = false;
+	}
+
+	void EmulatorSession::populateFromMap(const Position& center, int radius) {
+		if (!map) {
+			return;
+		}
+		for (int dx = -radius; dx <= radius; ++dx) {
+			for (int dy = -radius; dy <= radius; ++dy) {
+				const Position position(center.x + dx, center.y + dy, center.z);
+				const Tile* tile = map->getTile(position);
+				if (!tile || !tile->creature) {
+					continue;
+				}
+
+				const EntityId id = world_runtime.spawn(EntityKind::Monster, tile->creature->getName(), position);
+				if (Entity* monster = world_runtime.get(id)) {
+					const Outfit& outfit = tile->creature->getLookType();
+					monster->look_type = static_cast<uint16_t>(outfit.lookType);
+					monster->look_head = static_cast<uint8_t>(outfit.lookHead);
+					monster->look_body = static_cast<uint8_t>(outfit.lookBody);
+					monster->look_legs = static_cast<uint8_t>(outfit.lookLegs);
+					monster->look_feet = static_cast<uint8_t>(outfit.lookFeet);
+					monster->look_addons = static_cast<uint16_t>(outfit.lookAddon);
+					monster->god = true;
+					monster->health = 100000;
+					monster->max_health = 100000;
+					monster->step_interval_ms = 600;
+				}
+			}
+		}
 	}
 
 	void EmulatorSession::update(uint64_t delta_ms) {

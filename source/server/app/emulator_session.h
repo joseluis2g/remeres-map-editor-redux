@@ -76,9 +76,12 @@ namespace Server {
 		bool reloadScripts();
 
 	private:
+		void populateFromMap(const Position& center, int radius);
+
 		World world_runtime;
 		ScriptEngine script_engine;
 		MapWorldAdapter adapter;
+		const BaseMap* map = nullptr;
 		EntityId player_id = INVALID_ENTITY;
 		bool running = false;
 	};

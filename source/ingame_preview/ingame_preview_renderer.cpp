@@ -82,6 +82,11 @@ namespace IngamePreview {
 
 		DrawingOptions options;
 		options.SetIngame();
+		if (server_world) {
+			// The emulator draws its own (moving) entities, so hide the static
+			// creature sprites baked into the map tiles to avoid duplicates.
+			options.show_creatures = false;
+		}
 		options.show_lights = lighting_enabled;
 		options.show_shade = g_settings.getBoolean(Config::SHOW_SHADE);
 		options.server_light = SpriteLight {
