@@ -3,9 +3,11 @@
 #include "ingame_preview/ingame_preview_window.h"
 #include "util/image_manager.h"
 
+#include "app/settings.h"
 #include "ui/gui.h"
 #include "editor/editor.h"
-#include <wx/aui/aui.h>
+#include <wx/frame.h>
+#include <wx/sizer.h>
 
 IngamePreview::IngamePreviewManager g_preview;
 
@@ -15,67 +17,74 @@ namespace IngamePreview {
 	}
 
 	IngamePreviewManager::~IngamePreviewManager() {
-		if (window) {
-			window->Unbind(wxEVT_DESTROY, &IngamePreviewManager::OnWindowDestroy, this);
-			if (g_gui.aui_manager) {
-				g_gui.aui_manager->DetachPane(window);
-			}
-			// Window is managed by parent (g_gui.root) and nulled via OnWindowDestroy.
-		}
+		Destroy();
 	}
 
 	void IngamePreviewManager::Create() {
-
-		if (!g_gui.aui_manager) {
+		if (frame) {
+			frame->Show();
+			frame->Raise();
+			g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, 1);
 			return;
 		}
 
-		if (window) {
-			g_gui.aui_manager->GetPane(window).Show(true);
-		} else {
-			window = new IngamePreviewWindow(g_gui.root);
+		// The preview is a standalone top-level window, not a docked pane, so it
+		// can be used as a real "play" window next to the editor.
+		frame = new wxFrame(nullptr, wxID_ANY, "In-game Preview", wxDefaultPosition, wxWindow::FromDIP(wxSize(560, 460), g_gui.root));
+		frame->SetMinSize(wxWindow::FromDIP(wxSize(320, 260), g_gui.root));
 
-			// Safety: Listen for window destruction (e.g. if parent is destroyed)
-			window->Bind(wxEVT_DESTROY, &IngamePreviewManager::OnWindowDestroy, this);
+		window = new IngamePreviewWindow(frame);
+		auto* sizer = new wxBoxSizer(wxVERTICAL);
+		sizer->Add(window, 1, wxEXPAND);
+		frame->SetSizer(sizer);
+		frame->Layout();
 
-			g_gui.aui_manager->AddPane(window, wxAuiPaneInfo().Name("IngamePreview").Caption("In-game Preview").Right().Dockable(true).FloatingSize(FROM_DIP(g_gui.root, 400), FROM_DIP(g_gui.root, 300)).MinSize(FROM_DIP(g_gui.root, 200), FROM_DIP(g_gui.root, 150)).Hide());
+		frame->Bind(wxEVT_CLOSE_WINDOW, &IngamePreviewManager::OnFrameClose, this);
+		frame->Bind(wxEVT_DESTROY, &IngamePreviewManager::OnWindowDestroy, this);
 
-			g_gui.aui_manager->GetPane(window).Show(true);
-		}
-		g_gui.aui_manager->Update();
+		frame->Show();
+		frame->Raise();
+		g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, 1);
 	}
 
 	void IngamePreviewManager::Hide() {
-		if (!g_gui.aui_manager) {
-			return;
-		}
-
-		if (window) {
-			g_gui.aui_manager->GetPane(window).Show(false);
-			g_gui.aui_manager->Update();
+		if (frame) {
+			frame->Hide();
+			g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, 0);
 		}
 	}
 
 	void IngamePreviewManager::Destroy() {
-		if (window) {
-			window->Unbind(wxEVT_DESTROY, &IngamePreviewManager::OnWindowDestroy, this);
-
-			if (g_gui.aui_manager) {
-				g_gui.aui_manager->DetachPane(window);
-			}
-
-			// Cache window pointer, set to nullptr to avoid reentrancy/handler recursion, then call Destroy().
-			wxWindow* win = window;
-			window = nullptr;
-			win->Destroy();
+		if (!frame) {
+			return;
 		}
+		frame->Unbind(wxEVT_CLOSE_WINDOW, &IngamePreviewManager::OnFrameClose, this);
+		frame->Unbind(wxEVT_DESTROY, &IngamePreviewManager::OnWindowDestroy, this);
+
+		wxFrame* to_destroy = frame;
+		frame = nullptr;
+		window = nullptr;
+		to_destroy->Destroy();
 	}
 
 	void IngamePreviewManager::OnWindowDestroy(wxWindowDestroyEvent& e) {
-		if (e.GetEventObject() == window) {
+		if (e.GetEventObject() == frame) {
+			frame = nullptr;
 			window = nullptr;
 		}
 		e.Skip();
+	}
+
+	void IngamePreviewManager::OnFrameClose(wxCloseEvent& e) {
+		// Keep the frame alive so it can be reopened without rebuilding its GL
+		// context; hiding is what "close" means for this auxiliary window.
+		if (frame) {
+			frame->Hide();
+		}
+		g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, 0);
+		if (e.CanVeto()) {
+			e.Veto();
+		}
 	}
 
 	void IngamePreviewManager::Update() {
@@ -85,11 +94,7 @@ namespace IngamePreview {
 	}
 
 	bool IngamePreviewManager::IsVisible() const {
-		if (window && g_gui.aui_manager) {
-			const wxAuiPaneInfo& pi = g_gui.aui_manager->GetPane(window);
-			return pi.IsShown();
-		}
-		return false;
+		return frame && frame->IsShown();
 	}
 
 } // namespace IngamePreview

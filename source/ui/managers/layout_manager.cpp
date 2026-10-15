@@ -181,13 +181,6 @@ void LayoutManager::LoadPerspective() {
 
 	if (g_settings.getInteger(Config::INGAME_PREVIEW_VISIBLE)) {
 		g_preview.Create();
-		if (g_preview.GetWindow()) {
-			wxAuiPaneInfo& info = g_gui.aui_manager->GetPane(g_preview.GetWindow());
-			wxString layout = wxstr(g_settings.getString(Config::INGAME_PREVIEW_LAYOUT));
-			if (!layout.empty()) {
-				g_gui.aui_manager->LoadPaneInfo(layout, info);
-			}
-		}
 	}
 
 	g_gui.aui_manager->Update();
@@ -220,10 +213,6 @@ void LayoutManager::SavePerspective() {
 	}
 
 	g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, g_preview.IsVisible() ? 1 : 0);
-	if (g_preview.GetWindow()) {
-		wxString s = g_gui.aui_manager->SavePaneInfo(g_gui.aui_manager->GetPane(g_preview.GetWindow()));
-		g_settings.setString(Config::INGAME_PREVIEW_LAYOUT, nstr(s));
-	}
 
 	g_gui.root->GetAuiToolBar()->SavePerspective();
 }

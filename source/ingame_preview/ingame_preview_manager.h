@@ -24,8 +24,10 @@ namespace IngamePreview {
 
 	private:
 		void OnWindowDestroy(wxWindowDestroyEvent& e);
+		void OnFrameClose(wxCloseEvent& e);
 
 		IngamePreviewWindow* window = nullptr;
+		wxFrame* frame = nullptr;
 	};
 
 } // namespace IngamePreview
