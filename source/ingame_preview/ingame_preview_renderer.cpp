@@ -50,19 +50,6 @@ namespace {
 		const double frac = entityWalkFraction(entity, now);
 		return static_cast<double>(entity.prev_position.y) + (entity.position.y - entity.prev_position.y) * frac;
 	}
-
-	int entityWalkPhase(const Server::Entity& entity, uint64_t now, int phases) {
-		if (phases <= 1) {
-			return 0; // not an animated outfit
-		}
-		if (entityWalkFraction(entity, now) >= 1.0) {
-			return 1; // arrived: idle first frame
-		}
-		// OTClient: advance 1..N every footDelay, footDelay = clamp(walk/N, 20, N>2?80:205).
-		const int max_delay = phases > 2 ? 80 : 205;
-		const int foot_delay = std::clamp(static_cast<int>(entity.step_interval_ms) / phases, 20, max_delay);
-		return 1 + static_cast<int>((now / foot_delay) % phases);
-	}
 } // namespace
 
 namespace IngamePreview {
@@ -257,11 +244,13 @@ namespace IngamePreview {
 						const int entity_elevation = GetTileElevationOffset(map.getTile(entity.position));
 						const bool is_local = entity.id == server_player;
 						const Outfit entity_outfit(entity.look_type, entity.look_head, entity.look_body, entity.look_legs, entity.look_feet, entity.look_addons);
+						// Use the sprite's own animator so the walk cycle uses the dat's
+						// frame count and durations, exactly like the client.
 						const GameSprite* entity_sprite = ctx.gfx.getCreatureSprite(entity.look_type);
-						const int entity_phases = entity_sprite ? entity_sprite->frames : 0;
+						const int entity_frame = (entity_sprite && entity_sprite->animator) ? entity_sprite->animator->getFrame() : 0;
 						creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), entity_x, entity_y - entity_elevation, entity_outfit, static_cast<Direction>(static_cast<uint8_t>(entity.direction)), CreatureDrawOptions {
 							.ingame = true,
-							.animationPhase = entityWalkPhase(entity, now, entity_phases),
+							.animationPhase = entity_frame,
 							.light_buffer = draw_lights ? light_buffer.get() : nullptr,
 							.view = &view,
 							.preview_local_player = is_local,
