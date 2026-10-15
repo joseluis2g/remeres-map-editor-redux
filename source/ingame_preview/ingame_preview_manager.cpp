@@ -30,8 +30,8 @@ namespace IngamePreview {
 
 		// The preview is a standalone top-level window, not a docked pane, so it
 		// can be used as a real "play" window next to the editor.
-		frame = new wxFrame(nullptr, wxID_ANY, "In-game Preview", wxDefaultPosition, wxWindow::FromDIP(wxSize(560, 460), g_gui.root));
-		frame->SetMinSize(wxWindow::FromDIP(wxSize(320, 260), g_gui.root));
+		frame = new wxFrame(nullptr, wxID_ANY, "In-game Preview", wxDefaultPosition, wxWindow::FromDIP(wxSize(1024, 768), g_gui.root));
+		frame->SetMinSize(wxWindow::FromDIP(wxSize(640, 480), g_gui.root));
 
 		window = new IngamePreviewWindow(frame);
 		auto* sizer = new wxBoxSizer(wxVERTICAL);
