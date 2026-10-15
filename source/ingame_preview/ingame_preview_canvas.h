@@ -9,6 +9,10 @@
 
 class Editor;
 
+namespace Server {
+	class EmulatorSession;
+}
+
 #include <deque>
 #include <string>
 #include "rendering/core/graphics.h"
@@ -32,6 +36,9 @@ namespace IngamePreview {
 		void OnEraseBackground(wxEraseEvent& event) { }
 
 		void SetCameraPosition(const Position& pos);
+		Position GetCameraPosition() const {
+			return camera_pos;
+		}
 		void SetZoom(float z);
 		void SetLightingEnabled(bool enabled);
 		void SetClientBrightness(uint8_t brightness_percent);
@@ -53,6 +60,12 @@ namespace IngamePreview {
 			Refresh();
 		}
 
+		// When set, input is routed to the emulator session instead of the
+		// local preview walk simulation.
+		void SetEmulatorSession(Server::EmulatorSession* session) {
+			emulator = session;
+		}
+
 		void Render(Editor* current_editor);
 		bool IsWalking() const {
 			return is_walking;
@@ -63,6 +76,7 @@ namespace IngamePreview {
 		std::unique_ptr<wxGLContext> m_glContext;
 		std::unique_ptr<NVGcontext, NVGDeleter> m_nvg;
 		const void* last_tile_renderer;
+		Server::EmulatorSession* emulator = nullptr;
 
 		Position camera_pos;
 		float zoom;

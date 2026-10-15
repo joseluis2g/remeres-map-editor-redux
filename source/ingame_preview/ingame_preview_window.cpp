@@ -13,6 +13,11 @@
 #include <cmath>
 #include <wx/tglbtn.h>
 
+#ifdef RME_WITH_LUA
+#include "server/app/emulator_session.h"
+#include "lua/lua_script_manager.h"
+#endif
+
 namespace IngamePreview {
 
 	enum {
@@ -26,6 +31,9 @@ namespace IngamePreview {
 		ID_VIEWPORT_W_DOWN,
 		ID_VIEWPORT_H_UP,
 		ID_VIEWPORT_H_DOWN,
+		ID_TOGGLE_EMULATE,
+		ID_SERVER_RELOAD,
+		ID_SERVER_SPAWN,
 		ID_UPDATE_TIMER
 	};
 
@@ -53,6 +61,11 @@ namespace IngamePreview {
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnViewportHeightUp, this, ID_VIEWPORT_H_UP);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnViewportHeightDown, this, ID_VIEWPORT_H_DOWN);
 		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnChooseOutfit, this, ID_CHOOSE_OUTFIT);
+#ifdef RME_WITH_LUA
+		Bind(wxEVT_TOGGLEBUTTON, &IngamePreviewWindow::OnToggleEmulate, this, ID_TOGGLE_EMULATE);
+		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnReloadServerScripts, this, ID_SERVER_RELOAD);
+		Bind(wxEVT_BUTTON, &IngamePreviewWindow::OnSpawnMonster, this, ID_SERVER_SPAWN);
+#endif
 
 		wxBoxSizer* main_sizer = new wxBoxSizer(wxVERTICAL);
 
@@ -124,11 +137,34 @@ namespace IngamePreview {
 		viewport_h_up->SetBitmap(IMAGE_MANAGER.GetBitmap(ICON_PLUS, wxSize(16, 16), wxColour(0, 150, 136)));
 		toolbar_sizer->Add(viewport_h_up, 0, wxALL | wxALIGN_CENTER_VERTICAL, 0);
 
+#ifdef RME_WITH_LUA
+		toolbar_sizer->AddSpacer(4);
+		toolbar_sizer->Add(new wxStaticText(this, wxID_ANY, "|"), 0, wxALL | wxALIGN_CENTER_VERTICAL, 2);
+
+		emulate_btn = new wxToggleButton(this, ID_TOGGLE_EMULATE, "Emulate", wxDefaultPosition, wxSize(-1, 24));
+		emulate_btn->SetToolTip("Emulate a game server: invincible lvl 100 player plus server scripts");
+		toolbar_sizer->Add(emulate_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+
+		server_reload_btn = new wxButton(this, ID_SERVER_RELOAD, "Reload", wxDefaultPosition, wxSize(-1, 24));
+		server_reload_btn->SetToolTip("Reload the server scripts");
+		toolbar_sizer->Add(server_reload_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+
+		server_spawn_btn = new wxButton(this, ID_SERVER_SPAWN, "Spawn", wxDefaultPosition, wxSize(-1, 24));
+		server_spawn_btn->SetToolTip("Spawn a monster next to the player");
+		toolbar_sizer->Add(server_spawn_btn, 0, wxALL | wxALIGN_CENTER_VERTICAL, 1);
+#endif
+
 		main_sizer->Add(toolbar_sizer, 0, wxEXPAND | wxALL, 2);
 
 		// Canvas
 		canvas = new IngamePreviewCanvas(this);
 		main_sizer->Add(canvas, 1, wxEXPAND);
+
+#ifdef RME_WITH_LUA
+		server_console = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 70), wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
+		server_console->SetFont(wxFontInfo(8).Family(wxFONTFAMILY_TELETYPE));
+		main_sizer->Add(server_console, 0, wxEXPAND | wxALL, 2);
+#endif
 
 		// Sync UI State to Canvas
 		canvas->SetLightingEnabled(lighting_btn->GetValue());
@@ -147,6 +183,11 @@ namespace IngamePreview {
 	IngamePreviewWindow::~IngamePreviewWindow() {
 		spdlog::debug("IngamePreviewWindow destructor started");
 		spdlog::default_logger()->flush();
+#ifdef RME_WITH_LUA
+		if (emulator) {
+			emulator->stop();
+		}
+#endif
 
 		spdlog::debug("IngamePreviewWindow destructor - stopping update_timer");
 		spdlog::default_logger()->flush();
@@ -164,6 +205,23 @@ namespace IngamePreview {
 		if (!IsShownOnScreen()) {
 			return;
 		}
+
+#ifdef RME_WITH_LUA
+		if (emulator && emulator->isRunning()) {
+			const long long now = wxGetLocalTimeMillis().GetValue();
+			if (last_tick_ms != 0) {
+				const long long delta = std::min<long long>(now - last_tick_ms, 250);
+				if (delta > 0) {
+					emulator->update(static_cast<uint64_t>(delta));
+				}
+			}
+			last_tick_ms = now;
+			if (const Position* position = emulator->playerPosition()) {
+				canvas->SetCameraPosition(*position);
+			}
+			return;
+		}
+#endif
 
 		MapTab* tab = g_gui.GetCurrentMapTab();
 		if (!tab) {
@@ -280,5 +338,98 @@ namespace IngamePreview {
 			canvas->SetSpeed(current_speed);
 		}
 	}
+
+#ifdef RME_WITH_LUA
+	void IngamePreviewWindow::LogServer(const std::string& message, bool is_error) {
+		if (!server_console) {
+			return;
+		}
+		wxTextAttr attr;
+		attr.SetTextColour(is_error ? wxColour(220, 90, 90) : wxColour(205, 205, 205));
+		server_console->SetDefaultStyle(attr);
+		const wxString text = wxString::FromUTF8(message);
+		server_console->AppendText(text);
+		if (!text.EndsWith("\n")) {
+			server_console->AppendText("\n");
+		}
+		server_console->ShowPosition(server_console->GetLastPosition());
+	}
+
+	void IngamePreviewWindow::OnToggleEmulate(wxCommandEvent&) {
+		if (!emulate_btn) {
+			return;
+		}
+
+		if (!emulate_btn->GetValue()) {
+			if (emulator) {
+				emulator->stop();
+			}
+			if (canvas) {
+				canvas->SetEmulatorSession(nullptr);
+				canvas->Refresh();
+			}
+			LogServer("Server emulator stopped.", false);
+			return;
+		}
+
+		MapTab* tab = g_gui.GetCurrentMapTab();
+		Editor* editor = tab ? tab->GetEditor() : nullptr;
+		if (!editor) {
+			emulate_btn->SetValue(false);
+			LogServer("No map is open.", true);
+			return;
+		}
+
+		if (!emulator) {
+			emulator = std::make_unique<Server::EmulatorSession>();
+		}
+		emulator->scripts().setOutputCallback([this](const std::string& message, bool is_error) {
+			if (wxThread::IsMain()) {
+				LogServer(message, is_error);
+				return;
+			}
+			wxTheApp->CallAfter([this, message, is_error]() { LogServer(message, is_error); });
+		});
+
+		const Position spawn = canvas->GetCameraPosition();
+		const std::string scripts_dir = g_luaScripts.getScriptsDirectory() + "/server";
+		if (!emulator->start(&editor->map, spawn, scripts_dir, current_name.ToStdString())) {
+			emulate_btn->SetValue(false);
+			LogServer("Failed to start the server emulator.", true);
+			return;
+		}
+
+		canvas->SetEmulatorSession(emulator.get());
+		last_tick_ms = 0;
+		LogServer("Server emulator started (scripts: " + scripts_dir + ").", false);
+		canvas->Refresh();
+	}
+
+	void IngamePreviewWindow::OnReloadServerScripts(wxCommandEvent&) {
+		if (!emulator || !emulator->isRunning()) {
+			LogServer("Start the emulator first.", true);
+			return;
+		}
+		if (emulator->reloadScripts()) {
+			LogServer("Server scripts reloaded.", false);
+		} else {
+			LogServer("Reload failed: " + emulator->scripts().getLastError(), true);
+		}
+	}
+
+	void IngamePreviewWindow::OnSpawnMonster(wxCommandEvent&) {
+		if (!emulator || !emulator->isRunning()) {
+			LogServer("Start the emulator first.", true);
+			return;
+		}
+		const Position* player = emulator->playerPosition();
+		if (!player) {
+			return;
+		}
+		emulator->spawnMonster("Rat", Position(player->x + 2, player->y, player->z));
+		LogServer("Spawned a monster next to the player.", false);
+		canvas->Refresh();
+	}
+#endif
 
 } // namespace IngamePreview

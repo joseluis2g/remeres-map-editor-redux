@@ -797,6 +797,7 @@ if(RME_WITH_LUA)
 		${CMAKE_CURRENT_LIST_DIR}/lua/lua_script.h
 		${CMAKE_CURRENT_LIST_DIR}/lua/lua_script_manager.h
 		${CMAKE_CURRENT_LIST_DIR}/lua/lua_scripts_window.h
+		${CMAKE_CURRENT_LIST_DIR}/server/app/emulator_session.h
 	)
 
 	list(APPEND rme_SRC
@@ -821,6 +822,7 @@ if(RME_WITH_LUA)
 		${CMAKE_CURRENT_LIST_DIR}/lua/lua_script.cpp
 		${CMAKE_CURRENT_LIST_DIR}/lua/lua_script_manager.cpp
 		${CMAKE_CURRENT_LIST_DIR}/lua/lua_scripts_window.cpp
+		${CMAKE_CURRENT_LIST_DIR}/server/app/emulator_session.cpp
 	)
 endif()
 

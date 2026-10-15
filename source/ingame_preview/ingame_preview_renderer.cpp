@@ -199,20 +199,42 @@ namespace IngamePreview {
 			});
 
 			if (z == camera_pos.z) {
-				const int center_x = static_cast<int>((viewport_width * zoom) / 2.0f);
-				const int center_y = static_cast<int>((viewport_height * zoom) / 2.0f);
-				const int elevation_offset = GetTileElevationOffset(map.getTile(camera_pos));
-				const int draw_x = center_x - 16;
-				const int draw_y = center_y - 16 - elevation_offset;
+				if (server_world) {
+					// Emulator session: draw every runtime entity at its map tile.
+					for (const Server::Entity& entity : server_world->entities()) {
+						if (!entity.alive || entity.position.z != camera_pos.z) {
+							continue;
+						}
+						const int entity_x = entity.position.x * TILE_SIZE - view.view_scroll_x - floor_offset;
+						const int entity_y = entity.position.y * TILE_SIZE - view.view_scroll_y - floor_offset;
+						const int entity_elevation = GetTileElevationOffset(map.getTile(entity.position));
+						const bool is_local = entity.id == server_player;
+						const Outfit entity_outfit(entity.look_type, entity.look_head, entity.look_body, entity.look_legs, entity.look_feet, entity.look_addons);
+						creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), entity_x, entity_y - entity_elevation, entity_outfit, static_cast<Direction>(static_cast<uint8_t>(entity.direction)), CreatureDrawOptions {
+							.ingame = true,
+							.animationPhase = is_local ? animation_phase : 0,
+							.light_buffer = draw_lights ? light_buffer.get() : nullptr,
+							.view = &view,
+							.preview_local_player = is_local,
+							.ctx = &ctx
+						});
+					}
+				} else {
+					const int center_x = static_cast<int>((viewport_width * zoom) / 2.0f);
+					const int center_y = static_cast<int>((viewport_height * zoom) / 2.0f);
+					const int elevation_offset = GetTileElevationOffset(map.getTile(camera_pos));
+					const int draw_x = center_x - 16;
+					const int draw_y = center_y - 16 - elevation_offset;
 
-				creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), draw_x, draw_y, preview_outfit, preview_direction, CreatureDrawOptions {
-					.ingame = true,
-					.animationPhase = animation_phase,
-					.light_buffer = draw_lights ? light_buffer.get() : nullptr,
-					.view = &view,
-					.preview_local_player = true,
-					.ctx = &ctx
-				});
+					creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), draw_x, draw_y, preview_outfit, preview_direction, CreatureDrawOptions {
+						.ingame = true,
+						.animationPhase = animation_phase,
+						.light_buffer = draw_lights ? light_buffer.get() : nullptr,
+						.view = &view,
+						.preview_local_player = true,
+						.ctx = &ctx
+					});
+				}
 			}
 		}
 

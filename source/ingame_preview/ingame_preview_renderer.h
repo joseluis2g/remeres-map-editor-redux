@@ -4,6 +4,7 @@
 #include "app/main.h"
 #include "map/position.h"
 #include "game/creature.h"
+#include "server/world/world.h"
 #include "rendering/core/render_view.h"
 #include "rendering/core/drawing_options.h"
 #include "rendering/core/light_defaults.h"
@@ -51,9 +52,19 @@ namespace IngamePreview {
 			preview_name = name;
 		}
 
+		// When set, the emulator world's entities are drawn instead of the
+		// single local preview creature.
+		void SetServerWorld(const Server::World* world, Server::EntityId player_id) {
+			server_world = world;
+			server_player = player_id;
+		}
+
 	private:
 		TileRenderer* tile_renderer;
 		std::unique_ptr<FloorVisibilityCalculator> floor_calculator;
+
+		const Server::World* server_world = nullptr;
+		Server::EntityId server_player = Server::INVALID_ENTITY;
 
 		uint8_t light_intensity = rme::lighting::DEFAULT_SERVER_LIGHT_INTENSITY;
 		uint8_t server_light_color = rme::lighting::DEFAULT_SERVER_LIGHT_COLOR;

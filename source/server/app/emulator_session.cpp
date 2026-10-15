@@ -1,0 +1,128 @@
+//////////////////////////////////////////////////////////////////////
+// This file is part of Remere's Map Editor
+//////////////////////////////////////////////////////////////////////
+// Remere's Map Editor is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Remere's Map Editor is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program. If not, see <http://www.gnu.org/licenses/>.
+//////////////////////////////////////////////////////////////////////
+
+#include "server/app/emulator_session.h"
+
+#include "map/basemap.h"
+#include "map/tile.h"
+
+namespace Server {
+
+	bool MapWorldAdapter::isWalkable(const Position& position) const {
+		if (!map) {
+			return true;
+		}
+		const Tile* tile = map->getTile(position);
+		if (!tile) {
+			return false;
+		}
+		return tile->hasGround() && !tile->isBlocking();
+	}
+
+	EmulatorSession::~EmulatorSession() {
+		stop();
+	}
+
+	bool EmulatorSession::start(const BaseMap* map, const Position& player_position, const std::string& scripts_directory, const std::string& player_name) {
+		stop();
+
+		adapter.setMap(map);
+		world_runtime.setMap(&adapter);
+
+		player_id = world_runtime.spawn(EntityKind::Player, player_name.empty() ? "Hero" : player_name, player_position);
+		if (Entity* player = world_runtime.get(player_id)) {
+			player->god = true;
+			player->level = 100;
+			player->health = 100000;
+			player->max_health = 100000;
+			player->step_interval_ms = 220;
+		}
+
+		script_engine.setWorld(&world_runtime);
+		if (!script_engine.initialize()) {
+			return false;
+		}
+		script_engine.dispatchStartup();
+
+		if (!scripts_directory.empty()) {
+			script_engine.loadDirectory(scripts_directory);
+		}
+
+		running = true;
+		return true;
+	}
+
+	void EmulatorSession::stop() {
+		if (!running && player_id == INVALID_ENTITY) {
+			return;
+		}
+		script_engine.dispatchShutdown();
+		script_engine.shutdown();
+		world_runtime.clear();
+		player_id = INVALID_ENTITY;
+		running = false;
+	}
+
+	void EmulatorSession::update(uint64_t delta_ms) {
+		if (!running) {
+			return;
+		}
+		world_runtime.advance(delta_ms);
+		script_engine.tick(world_runtime.time());
+	}
+
+	const Position* EmulatorSession::playerPosition() const {
+		const Entity* entity = world_runtime.get(player_id);
+		return entity ? &entity->position : nullptr;
+	}
+
+	bool EmulatorSession::walk(Direction dir) {
+		if (!running) {
+			return false;
+		}
+		return world_runtime.move(player_id, dir);
+	}
+
+	bool EmulatorSession::turn(Direction dir) {
+		Entity* entity = world_runtime.get(player_id);
+		if (!entity) {
+			return false;
+		}
+		entity->direction = dir;
+		return true;
+	}
+
+	EntityId EmulatorSession::spawnMonster(const std::string& name, const Position& position) {
+		if (!running) {
+			return INVALID_ENTITY;
+		}
+		const EntityId id = world_runtime.spawn(EntityKind::Monster, name, position);
+		if (Entity* entity = world_runtime.get(id)) {
+			entity->god = true;
+			entity->health = 100000;
+			entity->max_health = 100000;
+			entity->look_type = 1;
+			entity->step_interval_ms = 800;
+		}
+		return id;
+	}
+
+	bool EmulatorSession::reloadScripts() {
+		return script_engine.reloadScripts();
+	}
+
+} // namespace Server

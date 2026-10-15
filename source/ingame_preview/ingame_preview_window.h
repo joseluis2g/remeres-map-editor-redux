@@ -8,6 +8,12 @@
 
 class Editor;
 
+#ifdef RME_WITH_LUA
+namespace Server {
+	class EmulatorSession;
+}
+#endif
+
 namespace IngamePreview {
 
 	class IngamePreviewCanvas;
@@ -30,6 +36,12 @@ namespace IngamePreview {
 		void OnViewportHeightDown(wxCommandEvent& event);
 
 		void OnChooseOutfit(wxCommandEvent& event);
+
+#ifdef RME_WITH_LUA
+		void OnToggleEmulate(wxCommandEvent& event);
+		void OnReloadServerScripts(wxCommandEvent& event);
+		void OnSpawnMonster(wxCommandEvent& event);
+#endif
 
 		void UpdateState();
 
@@ -59,6 +71,17 @@ namespace IngamePreview {
 		uint16_t current_speed;
 		bool follow_selection;
 		uint8_t server_light_color = rme::lighting::DEFAULT_SERVER_LIGHT_COLOR;
+
+#ifdef RME_WITH_LUA
+		void LogServer(const std::string& message, bool is_error);
+
+		wxToggleButton* emulate_btn = nullptr;
+		wxButton* server_reload_btn = nullptr;
+		wxButton* server_spawn_btn = nullptr;
+		wxTextCtrl* server_console = nullptr;
+		std::unique_ptr<Server::EmulatorSession> emulator;
+		long long last_tick_ms = 0;
+#endif
 	};
 
 } // namespace IngamePreview
