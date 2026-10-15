@@ -53,21 +53,21 @@ namespace Server {
 	}
 
 	Entity* World::get(EntityId id) {
-		for (Entity& entity : store) {
-			if (entity.id == id) {
-				return &entity;
-			}
+		// Ids are handed out sequentially from 1 and entities are never removed
+		// (they only flip `alive`), so id maps straight onto the array slot.
+		if (id == INVALID_ENTITY || id > store.size()) {
+			return nullptr;
 		}
-		return nullptr;
+		Entity& entity = store[id - 1];
+		return entity.id == id ? &entity : nullptr;
 	}
 
 	const Entity* World::get(EntityId id) const {
-		for (const Entity& entity : store) {
-			if (entity.id == id) {
-				return &entity;
-			}
+		if (id == INVALID_ENTITY || id > store.size()) {
+			return nullptr;
 		}
-		return nullptr;
+		const Entity& entity = store[id - 1];
+		return entity.id == id ? &entity : nullptr;
 	}
 
 	EntityId World::findPlayer() const {
