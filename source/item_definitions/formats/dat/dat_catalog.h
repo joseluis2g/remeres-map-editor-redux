@@ -46,6 +46,17 @@ struct DatCatalogEntry {
 	std::vector<uint32_t> sprite_ids;
 	std::optional<DatAnimationInfo> animation;
 
+	// Walk cycle (outfit frame group 1): appended after the idle sprites in the
+	// sprite list. Only kept when the layout matches the idle group.
+	uint8_t walk_frames = 0;
+	uint32_t walk_numsprites = 0;
+	std::vector<uint32_t> walk_sprite_ids;
+	std::optional<DatAnimationInfo> walk_animation;
+
+	[[nodiscard]] bool hasWalk() const {
+		return walk_frames > 0 && walk_sprite_ids.size() == walk_numsprites && walk_numsprites > 0;
+	}
+
 	[[nodiscard]] bool valid() const {
 		return client_id != 0;
 	}

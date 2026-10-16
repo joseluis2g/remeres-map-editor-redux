@@ -32,9 +32,9 @@ struct CreatureDrawOptions {
 	bool preview_local_player = false;
 	const RenderFrameContext* ctx = nullptr;
 	float depth = 0.0f;
-	// When >= 0, the outfit is drawn with this pattern_y (the walk-animation
-	// frame) instead of the addon layers. Used by the in-game emulator.
-	int walk_pattern = -1;
+	// When >= 0, the creature is mid-step: draw this walk-cycle phase from the
+	// outfit's walk sprite group instead of the idle frame.
+	int walkPhase = -1;
 };
 
 class CreatureDrawer {

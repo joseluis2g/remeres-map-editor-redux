@@ -275,6 +275,8 @@ namespace {
 
 		if (group_index == 0) {
 			entry.animation = std::move(animation);
+		} else if (group_index == 1) {
+			entry.walk_animation = std::move(animation);
 		}
 		return true;
 	}
@@ -308,6 +310,10 @@ namespace {
 			}
 
 			if (group_index != 0) {
+				if (group_index == 1) {
+					entry.walk_sprite_ids.push_back(sprite_id);
+					catalog.max_sprite_id = std::max(catalog.max_sprite_id, sprite_id);
+				}
 				continue;
 			}
 
@@ -408,9 +414,22 @@ namespace {
 			entry.pattern_z = pattern_z;
 			entry.frames = frames;
 			entry.numsprites = sprite_count;
+		} else if (group_index == 1 && width == entry.width && height == entry.height && layers == entry.layers && pattern_x == entry.pattern_x && pattern_y == entry.pattern_y && pattern_z == entry.pattern_z) {
+			// Walk cycle: same layout as the idle group, only the phase count
+			// (frames) differs. Kept for outfit walk animation.
+			entry.walk_frames = frames;
+			entry.walk_numsprites = sprite_count;
 		}
 
-		return readSpriteIds(catalog, file, entry, sprite_count, group_index, warnings);
+		if (!readSpriteIds(catalog, file, entry, sprite_count, group_index, warnings)) {
+			return false;
+		}
+		if (group_index == 1 && entry.walk_frames == 0) {
+			// Layout mismatch: the ids were consumed from the file but are unusable.
+			entry.walk_sprite_ids.clear();
+			entry.walk_animation.reset();
+		}
+		return true;
 	}
 }
 

@@ -249,7 +249,7 @@ namespace {
 		fragment.passive_metadata_json = buildPassiveMetadataJson(flags);
 	}
 
-	void applyAnimation(const SpriteAnimation& animation, DatCatalogEntry& entry) {
+	void applyAnimation(const SpriteAnimation& animation, DatAnimationInfo& out) {
 		if (animation.sprite_phase_size() == 0) {
 			return;
 		}
@@ -265,7 +265,43 @@ namespace {
 				.maximum = phase.duration_max(),
 			});
 		}
-		entry.animation = std::move(animation_info);
+		out = std::move(animation_info);
+	}
+
+	// Walk cycle for outfits: the frame group tagged OUTFIT_MOVING uses the same
+	// sprite layout as the idle group, only the phase count differs.
+	void fillWalkGroup(const Appearance& appearance, DatCatalogEntry& entry, DatCatalog& catalog) {
+		for (const auto& frame_group : appearance.frame_group()) {
+			if (!frame_group.has_sprite_info()) {
+				continue;
+			}
+			if (frame_group.fixed_frame_group() != FIXED_FRAME_GROUP_OUTFIT_MOVING) {
+				continue;
+			}
+			const auto& sprite_info = frame_group.sprite_info();
+			const uint8_t pattern_x = static_cast<uint8_t>(std::max<uint32_t>(1, sprite_info.pattern_width()));
+			const uint8_t pattern_y = static_cast<uint8_t>(std::max<uint32_t>(1, sprite_info.pattern_height()));
+			const uint8_t pattern_z = static_cast<uint8_t>(std::max<uint32_t>(1, sprite_info.pattern_depth()));
+			const uint8_t layers = static_cast<uint8_t>(std::max<uint32_t>(1, sprite_info.layers()));
+			if (pattern_x != entry.pattern_x || pattern_y != entry.pattern_y || pattern_z != entry.pattern_z || layers != entry.layers) {
+				return;
+			}
+			const int phases = std::max<int>(1, sprite_info.animation().sprite_phase_size());
+			const uint32_t expected = static_cast<uint32_t>(entry.width) * entry.height * entry.layers * entry.pattern_x * entry.pattern_y * entry.pattern_z * static_cast<uint32_t>(phases);
+			if (static_cast<uint32_t>(sprite_info.sprite_id_size()) < expected) {
+				return;
+			}
+			entry.walk_frames = static_cast<uint8_t>(std::min<int>(phases, 255));
+			entry.walk_numsprites = expected;
+			entry.walk_sprite_ids.assign(sprite_info.sprite_id().begin(), sprite_info.sprite_id().begin() + expected);
+			for (uint32_t sprite_id : entry.walk_sprite_ids) {
+				catalog.max_sprite_id = std::max(catalog.max_sprite_id, sprite_id);
+			}
+			if (sprite_info.has_animation() && sprite_info.animation().sprite_phase_size() > 0) {
+				applyAnimation(sprite_info.animation(), entry.walk_animation.emplace());
+			}
+			return;
+		}
 	}
 
 	bool fillEntry(const Appearance& appearance, uint32_t client_id, DatCatalogEntry& entry, DatCatalog& catalog, bool apply_item_flags) {
@@ -297,8 +333,8 @@ namespace {
 			catalog.max_sprite_id = std::max(catalog.max_sprite_id, sprite_id);
 		}
 
-		if (sprite_info.has_animation()) {
-			applyAnimation(sprite_info.animation(), entry);
+		if (sprite_info.has_animation() && sprite_info.animation().sprite_phase_size() > 0) {
+			applyAnimation(sprite_info.animation(), entry.animation.emplace());
 		}
 
 		if (appearance.has_flags()) {
@@ -420,6 +456,8 @@ bool ProtobufItemParser::parseCatalog(const ItemDefinitionLoadInput& input, DatC
 		if (!fillEntry(outfit, client_id, entry, catalog, false)) {
 			entry = {};
 			warnings.push_back(std::format("Skipping protobuf outfit appearance {} because it has no sprite data.", outfit.id()));
+		} else {
+			fillWalkGroup(outfit, entry, catalog);
 		}
 	}
 

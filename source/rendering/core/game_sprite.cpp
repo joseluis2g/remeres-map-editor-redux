@@ -235,6 +235,21 @@ size_t GameSprite::getIndex(int width, int height, int layer, int pattern_x, int
 	return idx;
 }
 
+size_t GameSprite::getWalkIndex(int width, int height, int layer, int pattern_x, int pattern_y, int pattern_z, int phase) const {
+	if (!hasWalk()) {
+		return 0;
+	}
+	size_t idx = static_cast<size_t>(phase % walk_frames);
+	// Identical layout to the idle group (enforced at parse time).
+	idx = idx * static_cast<size_t>(this->pattern_z) + static_cast<size_t>(pattern_z);
+	idx = idx * static_cast<size_t>(this->pattern_y) + static_cast<size_t>(pattern_y);
+	idx = idx * static_cast<size_t>(this->pattern_x) + static_cast<size_t>(pattern_x);
+	idx = idx * static_cast<size_t>(this->layers) + static_cast<size_t>(layer);
+	idx = idx * static_cast<size_t>(this->height) + static_cast<size_t>(height);
+	idx = idx * static_cast<size_t>(this->width) + static_cast<size_t>(width);
+	return walk_base + idx;
+}
+
 const AtlasRegion* GameSprite::getAtlasRegion(int _x, int _y, int _layer, int _count, int _pattern_x, int _pattern_y, int _pattern_z, int _frame) {
 	if (numsprites == 0) {
 		return nullptr;
@@ -331,6 +346,25 @@ const AtlasRegion* GameSprite::getAtlasRegion(int _x, int _y, int _dir, int _add
 	}
 	if (layers > 1) { // Template
 		TemplateImage* img = getTemplateImage(v, _outfit);
+		return img->getAtlasRegion();
+	}
+	if (spriteList[v]) {
+		return spriteList[v]->getAtlasRegion();
+	}
+	return nullptr;
+}
+
+const AtlasRegion* GameSprite::getWalkAtlasRegion(int _x, int _y, int _dir, int _addon, int _pattern_z, const Outfit& _outfit, int _phase) {
+	if (!hasWalk()) {
+		return nullptr;
+	}
+
+	uint32_t v = static_cast<uint32_t>(getWalkIndex(_x, _y, 0, _dir, _addon, _pattern_z, _phase));
+	if (v < walk_base || v >= spriteList.size()) {
+		return nullptr;
+	}
+	if (layers > 1) { // Template
+		TemplateImage* img = getTemplateImage(static_cast<int>(v), _outfit);
 		return img->getAtlasRegion();
 	}
 	if (spriteList[v]) {

@@ -171,6 +171,25 @@ public:
 	std::vector<uint32_t> sprite_ids;
 	std::vector<NormalImage*> spriteList;
 	std::vector<std::unique_ptr<TemplateImage>> instanced_templates; // Templates that use this sprite
+
+	// Walk cycle (outfit frame group 1): sprite ids appended after the idle set
+	// in spriteList. Layout matches the idle group; only the phase count differs.
+	uint32_t walk_base = 0; // index in spriteList where walk sprites start
+	uint8_t walk_frames = 0;
+	uint32_t walk_numsprites = 0;
+	std::vector<uint32_t> walk_sprite_ids;
+	std::unique_ptr<Animator> walk_animator;
+
+	[[nodiscard]] bool hasWalk() const {
+		return walk_frames > 0 && walk_numsprites > 0 && walk_base + walk_numsprites <= spriteList.size();
+	}
+	// Index of the walk sprite for the outfit pattern at the given walk phase.
+	// Mirrors getIndex with the walk phase count; the result is already offset
+	// into spriteList (walk sprites are appended after the idle set).
+	[[nodiscard]] size_t getWalkIndex(int width, int height, int layer, int pattern_x, int pattern_y, int pattern_z, int phase) const;
+
+	// Atlas region for a walk-cycle sprite. Returns nullptr without walk data.
+	const AtlasRegion* getWalkAtlasRegion(int _x, int _y, int _dir, int _addon, int _pattern_z, const Outfit& _outfit, int _phase);
 	bool is_resident = false; // Tracks if this GameSprite is in resident_game_sprites
 
 	friend class GraphicManager;

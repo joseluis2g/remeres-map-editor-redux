@@ -244,11 +244,14 @@ namespace IngamePreview {
 						const int entity_elevation = GetTileElevationOffset(map.getTile(entity.position));
 						const bool is_local = entity.id == server_player;
 						const Outfit entity_outfit(entity.look_type, entity.look_head, entity.look_body, entity.look_legs, entity.look_feet, entity.look_addons);
-						// Walk frames live in the outfit sprite's pattern_y (frames is
-						// usually 1). Cycle pattern_y on a timer per entity.
+						// Walk phase follows the step progress so legs cycle while the
+						// entity glides and rest on the idle frame once arrived.
 						const GameSprite* entity_sprite = ctx.gfx.getCreatureSprite(entity.look_type);
-						const int entity_patterns = entity_sprite ? entity_sprite->pattern_y : 0;
-						const int entity_walk = entity_patterns > 1 ? static_cast<int>((now / 130 + entity.id) % static_cast<uint64_t>(entity_patterns)) : 0;
+						const int entity_walk_frames = entity_sprite ? entity_sprite->walk_frames : 0;
+						const double step_frac = entityWalkFraction(entity, now);
+						const int entity_walk = (entity_walk_frames > 0 && step_frac < 1.0)
+							? std::min(static_cast<int>(step_frac * entity_walk_frames), entity_walk_frames - 1)
+							: -1;
 						creature_drawer->BlitCreature(*sprite_batch, sprite_drawer.get(), entity_x, entity_y - entity_elevation, entity_outfit, static_cast<Direction>(static_cast<uint8_t>(entity.direction)), CreatureDrawOptions {
 							.ingame = true,
 							.animationPhase = 0,
@@ -256,7 +259,7 @@ namespace IngamePreview {
 							.view = &view,
 							.preview_local_player = is_local,
 							.ctx = &ctx,
-							.walk_pattern = entity_walk
+							.walkPhase = entity_walk
 						});
 					}
 				} else {

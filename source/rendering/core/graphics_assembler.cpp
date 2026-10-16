@@ -106,7 +106,7 @@ bool GraphicsAssembler::installSpriteEntry(GraphicManager& manager, const DatCat
 
 	sprite_ptr->sprite_ids = entry.sprite_ids;
 	sprite_ptr->spriteList.clear();
-	sprite_ptr->spriteList.reserve(entry.sprite_ids.size());
+	sprite_ptr->spriteList.reserve(entry.sprite_ids.size() + entry.walk_sprite_ids.size());
 	for (uint32_t sprite_id : entry.sprite_ids) {
 		NormalImage* image = ensureImage(manager, catalog, sprite_archive, sprite_id);
 		if (!image) {
@@ -114,6 +114,34 @@ bool GraphicsAssembler::installSpriteEntry(GraphicManager& manager, const DatCat
 			return false;
 		}
 		sprite_ptr->spriteList.push_back(image);
+	}
+
+	// Walk cycle appended after the idle set (same layout, enforced at parse).
+	sprite_ptr->walk_base = static_cast<uint32_t>(sprite_ptr->spriteList.size());
+	sprite_ptr->walk_sprite_ids = entry.walk_sprite_ids;
+	sprite_ptr->walk_frames = 0;
+	sprite_ptr->walk_numsprites = 0;
+	sprite_ptr->walk_animator.reset();
+	if (entry.hasWalk()) {
+		for (uint32_t sprite_id : entry.walk_sprite_ids) {
+			NormalImage* image = ensureImage(manager, catalog, sprite_archive, sprite_id);
+			if (!image) {
+				warnings.push_back(std::format("GraphicsAssembler: sprite {} references out-of-range walk image {}.", entry.client_id, sprite_id));
+				return false;
+			}
+			sprite_ptr->spriteList.push_back(image);
+		}
+		sprite_ptr->walk_frames = entry.walk_frames;
+		sprite_ptr->walk_numsprites = entry.walk_numsprites;
+		if (entry.walk_animation.has_value()) {
+			const auto& animation = *entry.walk_animation;
+			sprite_ptr->walk_animator = std::make_unique<Animator>(entry.walk_frames, animation.start_frame, animation.loop_count, animation.asynchronous);
+			for (size_t frame_index = 0; frame_index < animation.frame_durations.size(); ++frame_index) {
+				FrameDuration* duration = sprite_ptr->walk_animator->getFrameDuration(static_cast<int>(frame_index));
+				duration->setValues(static_cast<int>(animation.frame_durations[frame_index].minimum), static_cast<int>(animation.frame_durations[frame_index].maximum));
+			}
+			sprite_ptr->walk_animator->reset();
+		}
 	}
 	sprite_ptr->updateSimpleStatus();
 
