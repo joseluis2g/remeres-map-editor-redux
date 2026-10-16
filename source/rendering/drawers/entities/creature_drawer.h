@@ -32,6 +32,9 @@ struct CreatureDrawOptions {
 	bool preview_local_player = false;
 	const RenderFrameContext* ctx = nullptr;
 	float depth = 0.0f;
+	// When >= 0, the outfit is drawn with this pattern_y (the walk-animation
+	// frame) instead of the addon layers. Used by the in-game emulator.
+	int walk_pattern = -1;
 };
 
 class CreatureDrawer {

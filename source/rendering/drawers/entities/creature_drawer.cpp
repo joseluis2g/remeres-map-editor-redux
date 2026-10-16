@@ -203,48 +203,32 @@ void CreatureDrawer::BlitCreature(SpriteBatch& sprite_batch, SpriteDrawer* sprit
 			}
 		}
 
-		// pattern_y => creature addon
+		// pattern_y => creature addon (or the walk-animation frame when the caller
+		// asks for an explicit walk pattern).
 		const auto sprite_draw_offset = spr->getDrawOffset();
 		const int base_x = screenx - sprite_draw_offset.first;
 		const int base_y = screeny - sprite_draw_offset.second;
+		const bool explicit_walk = options.walk_pattern >= 0 && spr->pattern_y > 1;
 		for (int pattern_y = 0; pattern_y < spr->pattern_y; pattern_y++) {
 
-				// continue if we dont have this addon
-				if (pattern_y > 0) {
+				if (explicit_walk) {
+					// Draw only the walk frame, at the sprite's pattern_y layer.
+					pattern_y = std::clamp(options.walk_pattern, 0, static_cast<int>(spr->pattern_y) - 1);
+				} else if (pattern_y > 0) {
+					// continue if we dont have this addon
 					if ((pattern_y - 1 >= 31) || !(drawOutfit->lookAddon & (1 << (pattern_y - 1)))) {
 						continue;
 					}
 				}
 
-				if (spr->width == 1 && spr->height == 1) {
-					const AtlasRegion* region = spr->getAtlasRegion(0, 0, static_cast<int>(dir), pattern_y, pattern_z, *drawOutfit, resolvedFrame);
-					if (region) {
-						sprite_drawer->glBlitAtlasQuad(
-							sprite_batch,
-							base_x,
-							base_y,
-							region,
-							options.color,
-							0.0f,
-							0u,
-							options.depth
-						);
-					}
-					continue;
-				}
-
-				const auto sprite_metrics = spr->getOutfitLayoutMetrics(static_cast<int>(dir), pattern_y, pattern_z, resolvedFrame);
-
-				int sprite_x_offset = 0;
-				for (int cx = 0; cx < sprite_metrics.num_columns; ++cx) {
-					int sprite_y_offset = 0;
-					for (int cy = 0; cy < sprite_metrics.num_rows; ++cy) {
-						const AtlasRegion* region = spr->getAtlasRegion(cx, cy, static_cast<int>(dir), pattern_y, pattern_z, *drawOutfit, resolvedFrame);
+				const auto draw_pattern_y = [&]() {
+					if (spr->width == 1 && spr->height == 1) {
+						const AtlasRegion* region = spr->getAtlasRegion(0, 0, static_cast<int>(dir), pattern_y, pattern_z, *drawOutfit, resolvedFrame);
 						if (region) {
 							sprite_drawer->glBlitAtlasQuad(
 								sprite_batch,
-								base_x - sprite_x_offset,
-								base_y - sprite_y_offset,
+								base_x,
+								base_y,
 								region,
 								options.color,
 								0.0f,
@@ -252,9 +236,38 @@ void CreatureDrawer::BlitCreature(SpriteBatch& sprite_batch, SpriteDrawer* sprit
 								options.depth
 							);
 						}
-						sprite_y_offset += sprite_metrics.row_heights[cy];
+						return;
 					}
-					sprite_x_offset += sprite_metrics.column_widths[cx];
+
+					const auto sprite_metrics = spr->getOutfitLayoutMetrics(static_cast<int>(dir), pattern_y, pattern_z, resolvedFrame);
+
+					int sprite_x_offset = 0;
+					for (int cx = 0; cx < sprite_metrics.num_columns; ++cx) {
+						int sprite_y_offset = 0;
+						for (int cy = 0; cy < sprite_metrics.num_rows; ++cy) {
+							const AtlasRegion* region = spr->getAtlasRegion(cx, cy, static_cast<int>(dir), pattern_y, pattern_z, *drawOutfit, resolvedFrame);
+							if (region) {
+								sprite_drawer->glBlitAtlasQuad(
+									sprite_batch,
+									base_x - sprite_x_offset,
+									base_y - sprite_y_offset,
+									region,
+									options.color,
+									0.0f,
+									0u,
+									options.depth
+								);
+							}
+							sprite_y_offset += sprite_metrics.row_heights[cy];
+						}
+						sprite_x_offset += sprite_metrics.column_widths[cx];
+					}
+				};
+
+				draw_pattern_y();
+
+				if (explicit_walk) {
+					break;
 				}
 			}
 
