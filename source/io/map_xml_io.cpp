@@ -27,10 +27,14 @@ std::pair<std::string, std::string> MapXMLIO::normalizeMapFilePaths(const wxFile
 
 	// Security: Prevent path traversal attacks by ensuring the resolved sidecar path
 	// remains strictly contained within the map directory.
-	const wxString base_dir = dir.GetPath();
-	if (filename.find("..") != std::string::npos || (resolved.IsAbsolute() && !resolved.GetFullPath().StartsWith(base_dir))) {
+	const wxString map_dir = dir.GetPath();
+	wxString contained_prefix = map_dir;
+	if (!contained_prefix.EndsWith(wxFileName::GetPathSeparator())) {
+		contained_prefix += wxFileName::GetPathSeparator();
+	}
+	if (filename.find("..") != std::string::npos || (resolved.IsAbsolute() && !resolved.GetFullPath().StartsWith(contained_prefix))) {
 		spdlog::warn("MapXMLIO: Sidecar file '{}' attempts path traversal outside map directory. Constraining to base name.", filename);
-		resolved = wxFileName(base_dir, resolved.GetFullName());
+		resolved = wxFileName(map_dir, resolved.GetFullName());
 	}
 
 	std::string utf8_path = (const char*)(resolved.GetFullPath().mb_str(wxConvUTF8));
