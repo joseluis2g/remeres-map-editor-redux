@@ -21,6 +21,8 @@
 #include "live/live_socket.h"
 #include "net/net_connection.h"
 
+#include <boost/asio.hpp>
+
 class LiveServer;
 class LivePeer : public LiveSocket {
 public:

@@ -17,6 +17,7 @@
 
 #include "app/main.h"
 #include "net/net_connection.h"
+#include <boost/asio.hpp>
 #include <spdlog/spdlog.h>
 
 NetworkMessage::NetworkMessage() {
