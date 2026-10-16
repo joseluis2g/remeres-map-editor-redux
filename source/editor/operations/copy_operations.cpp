@@ -16,6 +16,7 @@
 #include "app/settings.h"
 
 #include <sstream>
+#include <vector>
 
 void CopyOperations::copy(Editor& editor, CopyBuffer& buffer, int floor) {
 	if (editor.selection.empty()) {
@@ -213,6 +214,23 @@ void CopyOperations::paste(Editor& editor, CopyBuffer& buffer, const Position& t
 		editor.map.createTile(pos.x - 1, pos.y + 1, pos.z);
 		editor.map.createTile(pos.x, pos.y + 1, pos.z);
 		editor.map.createTile(pos.x + 1, pos.y + 1, pos.z);
+
+		// Zone ids travel with the tile; keep only those the destination map can
+		// still resolve, and never carry zones into a map that does not support
+		// them (the ids would be orphaned in the registry and the saved OTBM).
+		if (new_dest_tile_ptr->hasZones()) {
+			if (!editor.map.supportsZones()) {
+				new_dest_tile_ptr->setZoneIds({});
+			} else {
+				std::vector<uint16_t> resolved;
+				for (const uint16_t zoneId : new_dest_tile_ptr->getZoneIds()) {
+					if (editor.map.findZone(zoneId)) {
+						resolved.push_back(zoneId);
+					}
+				}
+				new_dest_tile_ptr->setZoneIds(resolved);
+			}
+		}
 
 		action->addChange(std::make_unique<Change>(std::move(new_dest_tile_ptr)));
 	}
