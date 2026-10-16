@@ -249,11 +249,14 @@ void MenuBarActionManager::UpdateState(MainMenuBar* mb) {
 
 	const bool is_otbm5 = has_map && g_gui.GetCurrentMap().supportsZones();
 	mb->EnableItem(SHOW_ZONES, is_otbm5);
-	mb->EnableItem(ALWAYS_SHOW_ZONES, is_otbm5);
-	mb->EnableItem(SHOW_INVALID_ZONES, is_otbm5);
+	// ALWAYS_SHOW_ZONES, SHOW_INVALID_ZONES and MAP_CLEAN_INVALID_ZONES are the
+	// legacy tile-flag / invalid-content diagnostics, not OTBM 5 zones; they must
+	// stay available on OTBM 1-4 maps.
+	mb->EnableItem(ALWAYS_SHOW_ZONES, has_map);
+	mb->EnableItem(SHOW_INVALID_ZONES, has_map);
 	mb->EnableItem(MAP_REMOVE_ITEMS, is_host);
 	mb->EnableItem(MAP_REMOVE_UNREACHABLE_TILES, is_local);
-	mb->EnableItem(MAP_CLEAN_INVALID_ZONES, is_local && is_otbm5);
+	mb->EnableItem(MAP_CLEAN_INVALID_ZONES, is_local);
 	mb->EnableItem(CLEAR_INVALID_HOUSES, is_local);
 	mb->EnableItem(CLEAR_MODIFIED_STATE, is_local);
 
