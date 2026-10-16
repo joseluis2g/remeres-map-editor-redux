@@ -437,6 +437,27 @@ end
 			return world ? static_cast<int64_t>(world->time()) : 0;
 		};
 
+		game["teleportPlayer"] = [this](sol::variadic_args va) -> bool {
+			if (!world) {
+				return false;
+			}
+			const EntityId player = world->findPlayer();
+			Entity* entity = world->get(player);
+			if (!entity) {
+				return false;
+			}
+			for (auto value : va) {
+				if (value.is<Position>()) {
+					const Position target = value.as<Position>();
+					entity->prev_position = target;
+					entity->position = target;
+					entity->step_start_ms = world->time();
+					return true;
+				}
+			}
+			return false;
+		};
+
 		sol::table server = state.create_named_table("__server");
 
 		server["registerAction"] = [this](sol::table table) {
