@@ -22,6 +22,8 @@
 #include <fstream>
 #include <format>
 #include <algorithm>
+#include <filesystem>
+#include <system_error>
 #include <unordered_map>
 #include <spdlog/spdlog.h>
 
@@ -174,11 +176,30 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 
 		// Check for errors...
 		if (!success) {
+			// Restore the temporary backups. std::rename fails with EEXIST on
+			// Windows when the target already exists (the failed save may have
+			// written it), so remove the target first and report any error.
+			auto restore_backup = [](const std::string& backup_path, const std::string& target_path) {
+				if (target_path.empty()) {
+					return;
+				}
+				std::error_code ec;
+				std::filesystem::remove(target_path, ec);
+				if (backup_path.empty()) {
+					return;
+				}
+				ec.clear();
+				std::filesystem::rename(backup_path, target_path, ec);
+				if (ec) {
+					spdlog::error("EditorPersistence: failed to restore backup '{}' -> '{}': {}", backup_path, target_path, ec.message());
+				}
+			};
+
 			// Rename the temporary backup files back to their previous names
 			if (!backup_otbm.empty()) {
 				converter.SetFullName(wxstr(savefile));
 				std::string otbm_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_otbm.c_str(), std::string(otbm_filename + ".otbm").c_str());
+				restore_backup(backup_otbm, std::string(otbm_filename + ".otbm"));
 			} else {
 				std::remove(savefile.c_str());
 			}
@@ -186,7 +207,7 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 			if (!backup_house.empty()) {
 				converter.SetFullName(wxstr(editor.map.getHouseFilename()));
 				std::string house_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_house.c_str(), std::string(house_filename + ".xml").c_str());
+				restore_backup(backup_house, std::string(house_filename + ".xml"));
 			} else if (!editor.map.getHouseFilename().empty()) {
 				std::remove((map_path + editor.map.getHouseFilename()).c_str());
 			}
@@ -194,7 +215,7 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 			if (!backup_spawn.empty()) {
 				converter.SetFullName(wxstr(editor.map.getSpawnFilename()));
 				std::string spawn_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_spawn.c_str(), std::string(spawn_filename + ".xml").c_str());
+				restore_backup(backup_spawn, std::string(spawn_filename + ".xml"));
 			} else if (!editor.map.getSpawnFilename().empty()) {
 				std::remove((map_path + editor.map.getSpawnFilename()).c_str());
 			}
@@ -202,7 +223,7 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 			if (!backup_monster.empty()) {
 				converter.SetFullName(wxstr(editor.map.getMonsterFilename()));
 				std::string monster_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_monster.c_str(), std::string(monster_filename + ".xml").c_str());
+				restore_backup(backup_monster, std::string(monster_filename + ".xml"));
 			} else if (!editor.map.getMonsterFilename().empty()) {
 				std::remove((map_path + editor.map.getMonsterFilename()).c_str());
 			}
@@ -210,7 +231,7 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 			if (!backup_npc.empty()) {
 				converter.SetFullName(wxstr(editor.map.getNpcFilename()));
 				std::string npc_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_npc.c_str(), std::string(npc_filename + ".xml").c_str());
+				restore_backup(backup_npc, std::string(npc_filename + ".xml"));
 			} else if (!editor.map.getNpcFilename().empty()) {
 				std::remove((map_path + editor.map.getNpcFilename()).c_str());
 			}
@@ -218,7 +239,7 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 			if (!backup_zone.empty()) {
 				converter.SetFullName(wxstr(editor.map.getZoneFilename()));
 				std::string zone_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_zone.c_str(), std::string(zone_filename + ".xml").c_str());
+				restore_backup(backup_zone, std::string(zone_filename + ".xml"));
 			} else if (!editor.map.getZoneFilename().empty()) {
 				std::remove((map_path + editor.map.getZoneFilename()).c_str());
 			}
@@ -226,7 +247,7 @@ bool EditorPersistence::saveMap(Editor& editor, FileName filename, bool showdial
 			if (!backup_waypoint.empty()) {
 				converter.SetFullName(wxstr(editor.map.getWaypointFilename()));
 				std::string waypoint_filename = map_path + nstr(converter.GetName());
-				std::rename(backup_waypoint.c_str(), std::string(waypoint_filename + ".xml").c_str());
+				restore_backup(backup_waypoint, std::string(waypoint_filename + ".xml"));
 			} else if (!editor.map.getWaypointFilename().empty()) {
 				std::remove((map_path + editor.map.getWaypointFilename()).c_str());
 			}
