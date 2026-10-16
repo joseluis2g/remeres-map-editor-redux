@@ -518,6 +518,10 @@ void ZoneOverlayDrawer::drawFloorZones(SpriteBatch& sprite_batch,
 	if (!map.supportsZones() || options.ingame || !options.show_zones || view.zoom > kZoomLODCutoff) {
 		return;
 	}
+	// Nothing to draw when no tile carries a zone: skip the whole viewport scan.
+	if (map.zone_index.totalTileCount() == 0) {
+		return;
+	}
 
 	const ViewBounds bounds = view.getBoundsForFloor(z);
 	const int min_x = bounds.start_x - 1;
