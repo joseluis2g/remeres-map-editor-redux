@@ -42,8 +42,17 @@ void MonsterBrush::draw_creature(BaseMap* map, Tile* tile) {
 	if (tile->spawn == nullptr && tile->getLocation()->getSpawnCount() == 0) {
 		tile->spawn = std::make_unique<Spawn>(1);
 	}
-	if (tile->spawn && is_otbm5) {
-		tile->spawn->addKind(Spawn::MONSTERS);
+	if (is_otbm5) {
+		if (tile->spawn) {
+			tile->spawn->addKind(Spawn::MONSTERS);
+		} else if (auto* full_map = dynamic_cast<Map*>(map)) {
+			// This tile sits inside another spawn's radius: its anchor owns the
+			// Spawn object, so mark every enclosing spawn or the creature is
+			// saved to neither the monster nor the npc file.
+			for (Spawn* enclosing : full_map->getSpawnList(tile)) {
+				enclosing->addKind(Spawn::MONSTERS);
+			}
+		}
 	}
 
 	tile->creature = std::make_unique<Creature>(creature_type);
