@@ -28,6 +28,10 @@ namespace {
 		if (!node.stream.getU16(count)) {
 			return false;
 		}
+		// Guard against a bogus count before allocating the buffer.
+		if (static_cast<size_t>(count) * sizeof(uint16_t) > node.stream.remaining()) {
+			return false;
+		}
 		std::vector<uint16_t> zoneIds(count);
 		for (uint16_t& zoneId : zoneIds) {
 			if (!node.stream.getU16(zoneId)) {
