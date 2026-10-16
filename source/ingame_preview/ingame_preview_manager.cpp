@@ -29,9 +29,24 @@ namespace IngamePreview {
 		}
 
 		// The preview is a standalone top-level window, not a docked pane, so it
-		// can be used as a real "play" window next to the editor.
-		frame = new wxFrame(nullptr, wxID_ANY, "In-game Preview", wxDefaultPosition, wxWindow::FromDIP(wxSize(1024, 768), g_gui.root));
+		// can be used as a real "play" window next to the editor. Explicit style
+		// keeps minimize/maximize/resize available.
+		frame = new wxFrame(
+			nullptr, wxID_ANY, "In-game Preview", wxDefaultPosition, wxWindow::FromDIP(wxSize(1024, 768), g_gui.root),
+			wxDEFAULT_FRAME_STYLE
+		);
 		frame->SetMinSize(wxWindow::FromDIP(wxSize(640, 480), g_gui.root));
+
+		// Restore the last size (saved as "WxH" in the layout setting).
+		const std::string saved = g_settings.getString(Config::INGAME_PREVIEW_LAYOUT);
+		const size_t separator = saved.find('x');
+		if (separator != std::string::npos) {
+			const int width = std::atoi(saved.substr(0, separator).c_str());
+			const int height = std::atoi(saved.substr(separator + 1).c_str());
+			if (width >= 640 && height >= 480 && width <= 7680 && height <= 4320) {
+				frame->SetSize(wxWindow::FromDIP(wxSize(width, height), g_gui.root));
+			}
+		}
 
 		window = new IngamePreviewWindow(frame);
 		auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -49,6 +64,7 @@ namespace IngamePreview {
 
 	void IngamePreviewManager::Hide() {
 		if (frame) {
+			SaveSize();
 			frame->Hide();
 			g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, 0);
 		}
@@ -79,6 +95,7 @@ namespace IngamePreview {
 		// Keep the frame alive so it can be reopened without rebuilding its GL
 		// context; hiding is what "close" means for this auxiliary window.
 		if (frame) {
+			SaveSize();
 			frame->Hide();
 		}
 		g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, 0);
@@ -95,6 +112,15 @@ namespace IngamePreview {
 
 	bool IngamePreviewManager::IsVisible() const {
 		return frame && frame->IsShown();
+	}
+
+	void IngamePreviewManager::SaveSize() {
+		if (!frame || !g_gui.root) {
+			return;
+		}
+		const wxSize size = frame->GetSize();
+		const wxSize dip = frame->ToDIP(size);
+		g_settings.setString(Config::INGAME_PREVIEW_LAYOUT, std::to_string(dip.x) + "x" + std::to_string(dip.y));
 	}
 
 } // namespace IngamePreview

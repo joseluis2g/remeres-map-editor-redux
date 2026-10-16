@@ -112,6 +112,18 @@ namespace Server {
 		}
 		void log(const std::string& message, bool is_error = false);
 
+		// Game chat channel (creature say, broadcasts), separate from the log
+		// so the preview can render a Tibia-style chat view.
+		enum class ChatKind {
+			Say,
+			Broadcast,
+		};
+		using ChatCallback = std::function<void(const std::string& speaker, const std::string& text, ChatKind kind)>;
+		void setChatCallback(ChatCallback callback) {
+			chat_callback = std::move(callback);
+		}
+		void chat(const std::string& speaker, const std::string& text, ChatKind kind = ChatKind::Say);
+
 		bool initialize();
 		void shutdown();
 		bool isInitialized() const {
@@ -167,6 +179,7 @@ namespace Server {
 		sol::state state;
 		World* world = nullptr;
 		OutputCallback output_callback;
+		ChatCallback chat_callback;
 		MonsterLookup monster_lookup;
 		bool initialized = false;
 		std::string last_error;

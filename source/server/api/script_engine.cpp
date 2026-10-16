@@ -134,6 +134,20 @@ end
 		}
 	}
 
+	void ScriptEngine::chat(const std::string& speaker, const std::string& text, ChatKind kind) {
+		if (chat_callback) {
+			chat_callback(speaker, text, kind);
+			return;
+		}
+		if (kind == ChatKind::Broadcast) {
+			spdlog::info("[broadcast] {}", text);
+		} else if (speaker.empty()) {
+			spdlog::info("{}", text);
+		} else {
+			spdlog::info("{}: {}", speaker, text);
+		}
+	}
+
 	void ScriptEngine::clearRegistries() {
 		actions.clear();
 		move_events.clear();
@@ -324,6 +338,7 @@ end
 				const Entity* entity = ref.resolve();
 				if (ref.engine && entity) {
 					ref.engine->log(entity->name + ": " + text);
+					ref.engine->chat(entity->name, text, ScriptEngine::ChatKind::Say);
 				}
 			},
 			"getStorageValue", [](const LuaEntityRef& ref, const std::string& key) -> int64_t {
@@ -426,6 +441,7 @@ end
 
 		game["broadcastMessage"] = [this](const std::string& text, sol::variadic_args) {
 			log("[broadcast] " + text);
+			chat("", text, ChatKind::Broadcast);
 		};
 
 		game["createItem"] = [this](int item_id, int, const Position&) -> bool {

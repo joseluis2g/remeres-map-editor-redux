@@ -173,6 +173,10 @@ namespace IngamePreview {
 		main_sizer->Add(canvas, 1, wxEXPAND);
 
 #ifdef RME_WITH_LUA
+		server_chat = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 96), wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
+		server_chat->SetFont(wxFontInfo(9).Family(wxFONTFAMILY_DEFAULT));
+		main_sizer->Add(server_chat, 0, wxEXPAND | wxLEFT | wxRIGHT, 2);
+
 		auto* input_sizer = new wxBoxSizer(wxHORIZONTAL);
 		server_input = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxTE_PROCESS_ENTER);
 		server_input->SetHint("Run Lua, or  !cmd / /cmd  to talk");
@@ -181,7 +185,7 @@ namespace IngamePreview {
 		input_sizer->Add(server_run_btn, 0, wxLEFT, 2);
 		main_sizer->Add(input_sizer, 0, wxEXPAND | wxALL, 2);
 
-		server_console = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 90), wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
+		server_console = new wxTextCtrl(this, wxID_ANY, wxEmptyString, wxDefaultPosition, wxSize(-1, 64), wxTE_MULTILINE | wxTE_READONLY | wxTE_RICH2);
 		server_console->SetFont(wxFontInfo(8).Family(wxFONTFAMILY_TELETYPE));
 		main_sizer->Add(server_console, 0, wxEXPAND | wxALL, 2);
 #endif
@@ -369,6 +373,30 @@ namespace IngamePreview {
 		server_console->ShowPosition(server_console->GetLastPosition());
 	}
 
+	void IngamePreviewWindow::LogChat(const std::string& speaker, const std::string& text, int kind) {
+		if (!server_chat) {
+			return;
+		}
+		// Tibia-style colors: speech white, broadcasts orange.
+		wxTextAttr attr;
+		attr.SetTextColour(kind == 1 ? wxColour(255, 180, 60) : wxColour(240, 240, 240));
+		server_chat->SetDefaultStyle(attr);
+
+		wxString line;
+		if (kind == 1) {
+			line = wxString::FromUTF8(text);
+		} else if (speaker.empty()) {
+			line = wxString::FromUTF8(text);
+		} else {
+			line = wxString::FromUTF8(speaker) + ": " + wxString::FromUTF8(text);
+		}
+		server_chat->AppendText(line);
+		if (!line.EndsWith("\n")) {
+			server_chat->AppendText("\n");
+		}
+		server_chat->ShowPosition(server_chat->GetLastPosition());
+	}
+
 	void IngamePreviewWindow::OnToggleEmulate(wxCommandEvent&) {
 		if (!emulate_btn) {
 			return;
@@ -406,6 +434,14 @@ namespace IngamePreview {
 				return;
 			}
 			wxTheApp->CallAfter([this, message, is_error]() { LogServer(message, is_error); });
+		});
+		emulator->scripts().setChatCallback([this](const std::string& speaker, const std::string& text, Server::ScriptEngine::ChatKind kind) {
+			const int kind_int = kind == Server::ScriptEngine::ChatKind::Broadcast ? 1 : 0;
+			if (wxThread::IsMain()) {
+				LogChat(speaker, text, kind_int);
+				return;
+			}
+			wxTheApp->CallAfter([this, speaker, text, kind_int]() { LogChat(speaker, text, kind_int); });
 		});
 
 		const Position spawn = canvas->GetCameraPosition();
@@ -518,7 +554,10 @@ namespace IngamePreview {
 		const std::string line = value.ToStdString();
 
 		if (line.front() == '!' || line.front() == '/') {
-			// Chat line: dispatch to TalkAction handlers.
+			// Chat line: show what the player says, then dispatch to TalkAction handlers.
+			const auto& scripts = emulator->scripts();
+			const Server::Entity* player = scripts.getWorld() ? scripts.getWorld()->get(emulator->player()) : nullptr;
+			LogChat(player ? player->name : "You", line, 0);
 			const bool handled = emulator->scripts().dispatchSay(emulator->player(), line);
 			if (!handled) {
 				LogServer("No talk action matched: " + line, true);

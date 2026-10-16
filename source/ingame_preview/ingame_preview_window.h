@@ -77,6 +77,7 @@ namespace IngamePreview {
 
 #ifdef RME_WITH_LUA
 		void LogServer(const std::string& message, bool is_error);
+		void LogChat(const std::string& speaker, const std::string& text, int kind);
 		void RefreshServerScriptList();
 		void HandleUseAt(const Position& position);
 
@@ -85,6 +86,7 @@ namespace IngamePreview {
 		wxChoice* server_script_choice = nullptr;
 		wxButton* server_run_script_btn = nullptr;
 		wxTextCtrl* server_console = nullptr;
+		wxTextCtrl* server_chat = nullptr;
 		wxTextCtrl* server_input = nullptr;
 		wxButton* server_run_btn = nullptr;
 		std::unique_ptr<Server::EmulatorSession> emulator;
