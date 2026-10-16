@@ -372,7 +372,22 @@ inline void Tile::setZoneIds(std::span<const uint16_t> zoneIds) {
 		}
 		return;
 	}
-	getOrCreateExtra().zoneIds.assign(zoneIds.begin(), zoneIds.end());
+	// Keep the sorted, unique, non-zero invariant that hasZone/updateTileZones
+	// rely on (they binary_search this vector).
+	auto& stored = getOrCreateExtra().zoneIds;
+	stored.clear();
+	stored.reserve(zoneIds.size());
+	for (const uint16_t id : zoneIds) {
+		if (id != 0) {
+			stored.push_back(id);
+		}
+	}
+	std::ranges::sort(stored);
+	const auto last = std::ranges::unique(stored);
+	stored.erase(last.begin(), last.end());
+	if (extra && extra->empty()) {
+		extra.reset();
+	}
 }
 
 inline void Tile::setMapFlags(uint32_t _flags) {
