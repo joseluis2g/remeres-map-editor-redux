@@ -8,6 +8,8 @@
 
 #include "brushes/managers/brush_manager.h"
 #include "brushes/zone/zone_brush.h"
+#include "editor/editor.h"
+#include "editor/action_queue.h"
 #include "map/map.h"
 #include "ui/gui.h"
 #include "util/image_manager.h"
@@ -248,6 +250,12 @@ void ZonePalettePanel::OnClickRemove(wxCommandEvent& /*event*/) {
 		return;
 	}
 	map->removeZone(id);
+	// Zone removal is not an undoable action. Clearing history keeps a later
+	// Ctrl+Z from restoring tiles that still reference the now-undefined id,
+	// which would leave orphan zone ids in the map and the saved OTBM.
+	if (Editor* editor = g_gui.GetCurrentEditor()) {
+		editor->actionQueue->clear();
+	}
 	g_brush_manager.zone_brush->setZone(0);
 	OnUpdate();
 	g_gui.SelectBrush();
