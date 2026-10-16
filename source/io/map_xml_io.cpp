@@ -509,6 +509,7 @@ bool MapXMLIO::loadZones(Map& map, const wxFileName& dir) {
 			continue;
 		}
 		map.zones.push_back({ name, id });
+		map.max_assigned_zone_id = std::max(map.max_assigned_zone_id, id);
 	}
 	return true;
 }

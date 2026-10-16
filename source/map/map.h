@@ -219,6 +219,9 @@ protected:
 public:
 	std::vector<Zone> zones;
 	ZoneIndex zone_index;
+	// Highest zone id ever assigned in this session; ids never move backwards so
+	// a removed zone's id is not recycled while an undo could still reference it.
+	uint16_t max_assigned_zone_id = 0;
 
 	Towns towns;
 	Houses houses;
