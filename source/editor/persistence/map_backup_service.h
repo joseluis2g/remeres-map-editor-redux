@@ -25,11 +25,13 @@ public:
 	/// Generates a standardized timestamp string formatted as YYYYMMDD_HHMMSS (or YYYY-MM-DD-HH-MM-SS if not compact).
 	static std::string GenerateTimestampString(bool compact = true);
 
-	/// Writes the crash recovery marker (.saving.txt) with tracked backup files.
-	static void WriteCrashMarker(const std::vector<std::string>& files);
+	/// Timestamped sibling that keeps the previous generation of `target`, as
+	/// "<stem>.<timestamp><extension>" next to it.
+	static std::string BackupPathFor(const std::string& target, const std::string& timestamp);
 
-	/// Clears the crash recovery marker file (.saving.txt).
-	static void ClearCrashMarker();
+	/// Keeps the newest `keep` timestamped copies of `target` and removes the
+	/// rest. Only names matching the generated timestamp format are touched.
+	static void PruneBackups(const std::string& target, size_t keep);
 };
 
 #endif // RME_EDITOR_PERSISTENCE_MAP_BACKUP_SERVICE_H_

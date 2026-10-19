@@ -299,6 +299,8 @@ namespace Config {
 
 		SHOW_ZONES,
 
+		BACKUP_RETENTION_COUNT,
+
 		LAST,
 	};
 

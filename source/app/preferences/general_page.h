@@ -22,6 +22,8 @@ private:
 	wxCheckBox* only_one_instance_chkbox = nullptr;
 	wxCheckBox* enable_tileset_editing_chkbox = nullptr;
 
+	wxSpinCtrl* backup_retention_spin = nullptr;
+
 	wxSpinCtrl* undo_size_spin = nullptr;
 	wxSpinCtrl* undo_mem_size_spin = nullptr;
 	wxSpinCtrl* worker_threads_spin = nullptr;
