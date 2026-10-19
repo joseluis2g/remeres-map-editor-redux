@@ -106,6 +106,7 @@ GUI::GUI() :
 	town_palette(nullptr),
 	tool_options(nullptr),
 	tile_properties_panel(nullptr),
+	action_history_panel(nullptr),
 	pasting(false),
 	disabled_counter(0),
 	hotkeys_enabled(true) {
@@ -288,6 +289,12 @@ bool GUI::DoUndo() {
 }
 bool GUI::DoRedo() {
 	return g_editors.DoRedo();
+}
+bool GUI::DoJumpToHistory(size_t target) {
+	return g_editors.DoJumpToHistory(target);
+}
+bool GUI::ClearActionHistory() {
+	return g_editors.ClearHistory();
 }
 
 int GUI::GetCurrentFloor() {

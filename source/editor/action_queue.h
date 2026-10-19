@@ -18,8 +18,11 @@
 #ifndef RME_EDITOR_ACTION_QUEUE_H
 #define RME_EDITOR_ACTION_QUEUE_H
 
+#include <cstdint>
 #include <deque>
+#include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <memory>
 #include "editor/action.h"
@@ -35,6 +38,26 @@ public:
 
 	using ActionList = std::deque<std::unique_ptr<BatchAction>>;
 
+	struct HistoryEntry {
+		size_t index = 0;
+		ActionIdentifier type = ACTION_MOVE;
+		std::string label;
+		std::string type_name;
+		int64_t timestamp = 0;
+		size_t action_count = 0;
+		size_t memory_size = 0;
+	};
+
+	struct HistorySnapshot {
+		std::vector<HistoryEntry> entries;
+		size_t current = 0;
+		size_t memory_size = 0;
+		size_t dropped_front = 0;
+		size_t dropped_redo = 0;
+		size_t max_actions = 0;
+		size_t max_memory_bytes = 0;
+	};
+
 	void resetTimer();
 
 	virtual std::unique_ptr<Action> createAction(ActionIdentifier ident);
@@ -47,25 +70,35 @@ public:
 	void undo();
 	void redo();
 	void clear();
+	bool jumpTo(size_t target);
 
-	bool canUndo() {
+	[[nodiscard]] bool canUndo() const {
 		return current > 0;
 	}
-	bool canRedo() {
+	[[nodiscard]] bool canRedo() const {
 		return current < actions.size();
 	}
 
-	size_t getCurrentIndex() const {
+	[[nodiscard]] size_t getCurrentIndex() const {
 		return current;
 	}
-	size_t getSize() const {
+	[[nodiscard]] size_t getSize() const {
 		return actions.size();
 	}
-	std::string getActionName(size_t index) const;
+	[[nodiscard]] std::string getActionName(size_t index) const;
+	[[nodiscard]] static std::string_view getTypeName(ActionIdentifier type);
+	[[nodiscard]] HistorySnapshot getHistorySnapshot() const;
+
+	// Observer used by UI panels. Called after add/undo/redo/clear/jump.
+	std::function<void()> onHistoryChange;
 
 protected:
+	void notifyHistoryChange();
+
 	size_t current;
 	size_t memory_size;
+	size_t dropped_front = 0;
+	size_t dropped_redo = 0;
 	Editor& editor;
 	ActionList actions;
 };

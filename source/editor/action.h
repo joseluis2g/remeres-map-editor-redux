@@ -181,6 +181,9 @@ public:
 	const std::string& getLabel() const {
 		return label;
 	}
+	[[nodiscard]] int getTimestamp() const {
+		return timestamp;
+	}
 
 protected:
 	BatchAction(Editor& editor, ActionIdentifier ident);

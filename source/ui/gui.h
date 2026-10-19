@@ -58,6 +58,7 @@ class LiveSocket;
 class SidebarWindow;
 class ToolOptionsWindow;
 class TilePropertiesPanel;
+class ActionHistoryPanel;
 
 wxDECLARE_EVENT(EVT_UPDATE_MENUS, wxCommandEvent);
 
@@ -288,6 +289,8 @@ public:
 	bool CanRedo();
 	bool DoUndo();
 	bool DoRedo();
+	bool DoJumpToHistory(size_t target);
+	bool ClearActionHistory();
 
 	// Editor interface
 	wxAuiManager* GetAuiManager() const {
@@ -374,6 +377,7 @@ public:
 
 	ToolOptionsWindow* tool_options;
 	TilePropertiesPanel* tile_properties_panel;
+	ActionHistoryPanel* action_history_panel;
 
 	bool pasting;
 

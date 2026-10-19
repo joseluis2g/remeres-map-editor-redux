@@ -510,3 +510,61 @@ bool EditorManager::DoRedo() {
 	}
 	return false;
 }
+
+bool EditorManager::DoJumpToHistory(size_t target) {
+	Editor* editor = GetCurrentEditor();
+	if (!editor || !editor->actionQueue) {
+		return false;
+	}
+
+	if (editor->live_manager.IsLive()) {
+		g_status.SetStatusText("History jump is disabled in live sessions.");
+		return false;
+	}
+	if (editor->selection.isBusy()) {
+		g_status.SetStatusText("History jump is disabled while a selection is in progress.");
+		return false;
+	}
+
+	if (!editor->actionQueue->jumpTo(target)) {
+		return false;
+	}
+
+	if (!editor->selection.empty()) {
+		g_gui.SetSelectionMode();
+	}
+
+	const size_t current = editor->actionQueue->getCurrentIndex();
+	const size_t size = editor->actionQueue->getSize();
+	g_status.SetStatusText(wxString::Format("History: step %zu of %zu", current, size));
+	g_gui.UpdateMinimap();
+	g_gui.UpdateZonePalette(0);
+	g_gui.UpdateHousePalette(0);
+	g_gui.root->UpdateMenubar();
+	g_gui.root->Refresh();
+	return true;
+}
+
+bool EditorManager::ClearHistory() {
+	Editor* editor = GetCurrentEditor();
+	if (!editor || !editor->actionQueue) {
+		return false;
+	}
+
+	if (editor->live_manager.IsLive()) {
+		g_status.SetStatusText("History cannot be cleared in live sessions.");
+		return false;
+	}
+	if (editor->selection.isBusy()) {
+		g_status.SetStatusText("History cannot be cleared while a selection is in progress.");
+		return false;
+	}
+	if (editor->actionQueue->getSize() == 0) {
+		return false;
+	}
+
+	editor->actionQueue->clear();
+	g_status.SetStatusText("Undo history cleared.");
+	g_gui.root->UpdateMenubar();
+	return true;
+}

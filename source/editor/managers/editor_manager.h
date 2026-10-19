@@ -56,6 +56,8 @@ public:
 	bool CanRedo();
 	bool DoUndo();
 	bool DoRedo();
+	bool DoJumpToHistory(size_t target);
+	bool ClearHistory();
 };
 
 extern EditorManager g_editors;

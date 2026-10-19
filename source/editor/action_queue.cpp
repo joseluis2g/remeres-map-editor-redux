@@ -25,6 +25,8 @@
 #include "map/map.h"
 #include "boost/range/adaptor/reversed.hpp"
 
+#include <algorithm>
+
 #include "game/creature.h"
 #include "game/spawn.h"
 
@@ -54,10 +56,17 @@ std::string ActionQueue::getActionName(size_t index) const {
 		return "Unknown";
 	}
 	const BatchAction* batch = actions[index].get();
-	if (batch && !batch->getLabel().empty()) {
+	if (!batch) {
+		return "Unknown";
+	}
+	if (!batch->getLabel().empty()) {
 		return batch->getLabel();
 	}
-	switch (batch->getType()) {
+	return std::string(getTypeName(batch->getType()));
+}
+
+std::string_view ActionQueue::getTypeName(ActionIdentifier type) {
+	switch (type) {
 		case ACTION_MOVE: return "Move";
 		case ACTION_REMOTE: return "Remote";
 		case ACTION_SELECT: return "Select";
@@ -74,6 +83,39 @@ std::string ActionQueue::getActionName(size_t index) const {
 		case ACTION_LUA_SCRIPT: return "Lua Script";
 		default: return "Unknown";
 	}
+}
+
+ActionQueue::HistorySnapshot ActionQueue::getHistorySnapshot() const {
+	HistorySnapshot snapshot;
+	snapshot.current = current;
+	snapshot.memory_size = memory_size;
+	snapshot.dropped_front = dropped_front;
+	snapshot.dropped_redo = dropped_redo;
+
+	const int max_actions = std::max(0, g_settings.getInteger(Config::UNDO_SIZE));
+	const int max_memory_mb = std::max(0, g_settings.getInteger(Config::UNDO_MEM_SIZE));
+	snapshot.max_actions = static_cast<size_t>(max_actions);
+	snapshot.max_memory_bytes = static_cast<size_t>(max_memory_mb) * 1024 * 1024;
+
+	snapshot.entries.reserve(actions.size());
+	for (size_t i = 0; i < actions.size(); ++i) {
+		const BatchAction* batch = actions[i].get();
+		if (!batch) {
+			continue;
+		}
+
+		HistoryEntry entry;
+		entry.index = i;
+		entry.type = batch->getType();
+		entry.label = getActionName(i);
+		entry.type_name = std::string(getTypeName(entry.type));
+		entry.timestamp = batch->getTimestamp();
+		entry.action_count = batch->size();
+		entry.memory_size = batch->memsize();
+		snapshot.entries.push_back(std::move(entry));
+	}
+
+	return snapshot;
 }
 
 void ActionQueue::resetTimer() {
@@ -105,18 +147,21 @@ void ActionQueue::addBatch(std::unique_ptr<BatchAction> batch, int stacking_dela
 	while (current != actions.size()) {
 		memory_size -= actions.back()->memsize();
 		actions.pop_back();
+		++dropped_redo;
 	}
 
 	while (memory_size > size_t(1024 * 1024 * g_settings.getInteger(Config::UNDO_MEM_SIZE)) && !actions.empty()) {
 		memory_size -= actions.front()->memsize();
 		actions.pop_front();
 		current--;
+		++dropped_front;
 	}
 
 	if (actions.size() > size_t(g_settings.getInteger(Config::UNDO_SIZE)) && !actions.empty()) {
 		memory_size -= actions.front()->memsize();
 		actions.pop_front();
 		current--;
+		++dropped_front;
 	}
 
 	do {
@@ -135,6 +180,7 @@ void ActionQueue::addBatch(std::unique_ptr<BatchAction> batch, int stacking_dela
 		actions.push_back(std::move(batch));
 		current++;
 	} while (false);
+	notifyHistoryChange();
 	g_luaScripts.emit("actionChange");
 }
 
@@ -154,6 +200,7 @@ void ActionQueue::undo() {
 		BatchAction* batch = actions[current].get();
 		batch->undo();
 		editor.notifyStateChange();
+		notifyHistoryChange();
 		g_luaScripts.emit("actionChange");
 	}
 }
@@ -164,12 +211,48 @@ void ActionQueue::redo() {
 		batch->redo();
 		current++;
 		editor.notifyStateChange();
+		notifyHistoryChange();
 		g_luaScripts.emit("actionChange");
 	}
+}
+
+bool ActionQueue::jumpTo(size_t target) {
+	if (editor.live_manager.IsLive() || editor.selection.isBusy()) {
+		return false;
+	}
+
+	target = std::min(target, actions.size());
+	if (target == current) {
+		return false;
+	}
+
+	while (current > target) {
+		--current;
+		actions[current]->undo();
+	}
+	while (current < target) {
+		actions[current]->redo();
+		++current;
+	}
+
+	editor.notifyStateChange();
+	notifyHistoryChange();
+	g_luaScripts.emit("actionChange");
+	return true;
 }
 
 void ActionQueue::clear() {
 	actions.clear();
 	current = 0;
+	memory_size = 0;
+	dropped_front = 0;
+	dropped_redo = 0;
+	notifyHistoryChange();
 	g_luaScripts.emit("actionChange");
+}
+
+void ActionQueue::notifyHistoryChange() {
+	if (onHistoryChange) {
+		onHistoryChange();
+	}
 }
