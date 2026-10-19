@@ -102,6 +102,35 @@ Read after the save, before closing, on a freshly loaded map (same state each ru
   assert it is the previous generation. `~` + `.saving.txt` may remain (expected on
   the rename-away model, must not on the temp+replace model after T5).
 
+### 9. Automated round-trip and failure-path test (T10, T11)
+
+`tests/test_save_load_roundtrip.cpp` links the editor's object library, so it runs
+the real `IOMapOTBM` and `MapXMLIO` writers with no dialog or harness:
+
+1. builds a small OTBM 5 map in memory (2 spawn tiles, 1 house tile + zone,
+   1 house exit tile, 1 waypoint tile) and saves generation A;
+2. loads A with `IOMapOTBM::loadMap` and saves generation B;
+3. compares tiles/spawns/houses/zones/waypoints and the SHA256 of
+   `fixture-monster.xml`, `fixture-npc.xml`, `fixture-house.xml`,
+   `fixture-zones.xml` and `fixture-waypoint.xml` between A and B;
+4. makes the canonical OTBM read-only, attempts a save and asserts it fails
+   while the previous bytes stay identical; repeats with `fixture-monster.xml`;
+5. asserts no `.tmp` or `~` files remain after the successful saves.
+
+Every path is under one directory in the system temp directory and is removed at
+the end; the user's map directory is never touched.
+
+```powershell
+cmake --build build-vs2022 --config Release `
+  --target rme_save_load_roundtrip_test --parallel 12
+
+ctest --test-dir build-vs2022 -C Release `
+  -R save_load_roundtrip --output-on-failure
+```
+
+The executable prints the SHA256 of each sidecar and the counts, so a failure
+names the file that drifted.
+
 ## Evidence log
 
 | date | metric | baseline | now | method |
@@ -115,6 +144,12 @@ Read after the save, before closing, on a freshly loaded map (same state each ru
 | 2026-10-19 | M6 partial canonical file | possible | **unmeasured** (T5) | kill mid-write |
 | 2026-10-19 | M9 peak memory | **unmeasured** | — | `PeakWorkingSet64` (T13) |
 | 2026-10-19 | M5 cancel latency | **unmeasured** | — | cancel click (T11) |
+| 2026-10-19 | T10 sidecar determinism | manual §4 only | 5/5 SHA256 equal (`monster 560cf1ed…`, `npc a7eff537…`, `house d36d4b88…`, `zones 0c1865f4…`, `waypoint bcab7150…`) | `rme_save_load_roundtrip_test` |
+| 2026-10-19 | T10 counts round-trip | — | tiles 5, spawns 2, houses 1, zones 1, waypoints 1 in A and B | same test output |
+| 2026-10-19 | T11 canonical on failed OTBM write | unmeasured | save returned false, canonical SHA256 unchanged | read-only canonical, same test |
+| 2026-10-19 | T11 canonical on failed sidecar write | unmeasured | save returned false, `fixture-monster.xml` SHA256 unchanged | read-only sidecar, same test |
+| 2026-10-19 | T11 no `.tmp`/`~` after success | — | none | recursive scan of the temp fixture |
+| 2026-10-19 | T10/T11 test runtime | — | 0.15–0.25 s | `ctest -R save_load_roundtrip` |
 
 ## Pitfalls seen during this work
 

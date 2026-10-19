@@ -13,7 +13,7 @@ failed save leaves the previous generation intact.
 
 | id | task | acceptance |
 |---|---|---|
-| T10 | round-trip determinism test in `tests/` | load → save A → load A → save B; sidecar bytes A == B; counts equal |
+| T10 | round-trip determinism test in `tests/` | fixture → save A → load A → save B; sidecar bytes A == B; counts equal |
 | T11 | cancel/fail restore test wired into the suite | previous generation intact; no `.tmp`/`~` on success |
 
 Follow the existing C++ test pattern (`tests/test_otbm_gzip_cpp.cpp`); use a small
@@ -47,9 +47,10 @@ Test invocation: document the exact command in `VERIFY.md` once the target exist
 
 | date | check | result |
 |---|---|---|
-| | round-trip SHA256 equal | |
-| | counts preserved | |
-| | failure path leaves canonical | |
+| 2026-10-19 | round-trip SHA256 equal | 5/5 sidecars equal; test prints each digest |
+| 2026-10-19 | counts preserved | tiles 5, spawns 2, houses 1, zones 1, waypoints 1 (A == B) |
+| 2026-10-19 | failure path leaves canonical | read-only OTBM and sidecar: save returns false, SHA256 unchanged |
+| 2026-10-19 | build / test | `rme` build green; `ctest -R save_load_roundtrip` 1/1 in 0.15–0.25 s |
 
 ## Goal line
 

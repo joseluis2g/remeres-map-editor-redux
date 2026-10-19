@@ -79,22 +79,33 @@ include(source/CMakeLists.txt)
 set(RME_APPEARANCES_PROTO "${CMAKE_CURRENT_SOURCE_DIR}/source/protobuf/appearances.proto")
 protobuf_generate_cpp(RME_PROTO_SRCS RME_PROTO_HDRS "${RME_APPEARANCES_PROTO}")
 
-# Removed WIN32 to enable Console subsystem for persistent debugging logs
-add_executable(rme ${rme_H} ${rme_SRC} ${RME_PROTO_SRCS} ${RME_PROTO_HDRS})
+# All application code except the entry point lives in an object library so
+# the editor and the persistence tests compile each translation unit once.
+set(RME_ENTRY_SRC "${CMAKE_CURRENT_SOURCE_DIR}/source/app/application.cpp")
+list(REMOVE_ITEM rme_SRC "${RME_ENTRY_SRC}")
 
-set_target_properties(rme PROPERTIES CXX_STANDARD 23)
-set_target_properties(rme PROPERTIES CXX_STANDARD_REQUIRED ON)
-target_compile_definitions(rme PRIVATE WXWIN_COMPATIBILITY_3_3 NANOVG_GL3)
-target_precompile_headers(rme PRIVATE source/app/main.h)
+add_library(rme_core OBJECT ${rme_H} ${rme_SRC} ${RME_PROTO_SRCS} ${RME_PROTO_HDRS})
+
+set_target_properties(rme_core PROPERTIES CXX_STANDARD 23)
+set_target_properties(rme_core PROPERTIES CXX_STANDARD_REQUIRED ON)
+target_compile_definitions(rme_core PUBLIC WXWIN_COMPATIBILITY_3_3 NANOVG_GL3)
+target_precompile_headers(rme_core PRIVATE source/app/main.h)
 set_source_files_properties(${RME_PROTO_SRCS} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 # Defines NANOVG_GL3_IMPLEMENTATION, which must not leak into a unity batch
 set_source_files_properties(source/util/nanovg_canvas.cpp PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
 if(MSVC AND CMAKE_GENERATOR MATCHES "Visual Studio")
-	target_compile_options(rme PRIVATE /MP)
+	target_compile_options(rme_core PRIVATE /MP)
 endif()
 if(MSVC AND CMAKE_UNITY_BUILD)
-	target_compile_options(rme PRIVATE /bigobj)
+	target_compile_options(rme_core PRIVATE /bigobj)
 endif()
+
+# Removed WIN32 to enable Console subsystem for persistent debugging logs
+add_executable(rme ${RME_ENTRY_SRC})
+target_link_libraries(rme PRIVATE rme_core)
+set_target_properties(rme PROPERTIES CXX_STANDARD 23)
+set_target_properties(rme PROPERTIES CXX_STANDARD_REQUIRED ON)
+target_precompile_headers(rme PRIVATE source/app/main.h)
  
 # Copy assets to build directory
 add_custom_command(TARGET rme POST_BUILD
@@ -111,14 +122,14 @@ add_custom_command(TARGET rme POST_BUILD
 # Link against wxWidgets (works with both vcpkg and Conan)
 if(TARGET wxWidgets::wxWidgets)
 	# Conan provides a single wxWidgets::wxWidgets target
-	target_link_libraries(rme PRIVATE wxWidgets::wxWidgets)
+	target_link_libraries(rme_core PUBLIC wxWidgets::wxWidgets)
 else()
 	# vcpkg/system provides wxWidgets_LIBRARIES variable
-	target_link_libraries(rme PRIVATE ${wxWidgets_LIBRARIES})
+	target_link_libraries(rme_core PUBLIC ${wxWidgets_LIBRARIES})
 endif()
 
 # Include directories (for legacy find modules)
-target_include_directories(rme PRIVATE
+target_include_directories(rme_core PUBLIC
 	${Boost_INCLUDE_DIRS}
 	${OPENGL_INCLUDE_DIR}
 	${ZLIB_INCLUDE_DIR}
@@ -131,40 +142,52 @@ target_include_directories(rme PRIVATE
 
 # Link other libraries (works with both vcpkg targets and Conan targets)
 if(TARGET Boost::boost)
-	target_link_libraries(rme PRIVATE Boost::boost Boost::thread Boost::system)
+	target_link_libraries(rme_core PUBLIC Boost::boost Boost::thread Boost::system)
 else()
-	target_link_libraries(rme PRIVATE ${Boost_LIBRARIES})
+	target_link_libraries(rme_core PUBLIC ${Boost_LIBRARIES})
 endif()
 
 
 if(TARGET ZLIB::ZLIB)
-	target_link_libraries(rme PRIVATE ZLIB::ZLIB)
+	target_link_libraries(rme_core PUBLIC ZLIB::ZLIB)
 else()
-	target_link_libraries(rme PRIVATE ${ZLIB_LIBRARIES})
+	target_link_libraries(rme_core PUBLIC ${ZLIB_LIBRARIES})
 endif()
 
 if(TARGET protobuf::libprotobuf)
-	target_link_libraries(rme PRIVATE protobuf::libprotobuf)
+	target_link_libraries(rme_core PUBLIC protobuf::libprotobuf)
 else()
-	target_link_libraries(rme PRIVATE ${Protobuf_LIBRARIES})
+	target_link_libraries(rme_core PUBLIC ${Protobuf_LIBRARIES})
 endif()
 
 if(TARGET LibLZMA::LibLZMA)
-	target_link_libraries(rme PRIVATE LibLZMA::LibLZMA)
+	target_link_libraries(rme_core PUBLIC LibLZMA::LibLZMA)
 else()
-	target_link_libraries(rme PRIVATE ${LIBLZMA_LIBRARIES})
+	target_link_libraries(rme_core PUBLIC ${LIBLZMA_LIBRARIES})
 endif()
 
-target_link_libraries(rme PRIVATE ${OPENGL_LIBRARIES})
-target_link_libraries(rme PRIVATE glad::glad)
-target_link_libraries(rme PRIVATE glm::glm)
-target_link_libraries(rme PRIVATE nanovg::nanovg)
-target_link_libraries(rme PRIVATE spdlog::spdlog)
-target_link_libraries(rme PRIVATE tomlplusplus::tomlplusplus)
-target_link_libraries(rme PRIVATE sol2::sol2)
-target_link_libraries(rme PRIVATE cpr::cpr)
-target_link_libraries(rme PRIVATE WebP::webp)
-target_link_libraries(rme PRIVATE ${LUA_LIBRARIES})
+target_link_libraries(rme_core PUBLIC ${OPENGL_LIBRARIES})
+target_link_libraries(rme_core PUBLIC glad::glad)
+target_link_libraries(rme_core PUBLIC glm::glm)
+target_link_libraries(rme_core PUBLIC nanovg::nanovg)
+target_link_libraries(rme_core PUBLIC spdlog::spdlog)
+target_link_libraries(rme_core PUBLIC tomlplusplus::tomlplusplus)
+target_link_libraries(rme_core PUBLIC sol2::sol2)
+target_link_libraries(rme_core PUBLIC cpr::cpr)
+target_link_libraries(rme_core PUBLIC WebP::webp)
+target_link_libraries(rme_core PUBLIC ${LUA_LIBRARIES})
+
+# Round-trip determinism and failure-path test (V1/V5, T10/T11). It links the
+# same object library as the editor, so it exercises the real save/load code.
+add_executable(rme_save_load_roundtrip_test
+	tests/test_save_load_roundtrip.cpp
+	tests/test_app_support.cpp)
+set_target_properties(rme_save_load_roundtrip_test PROPERTIES CXX_STANDARD 23)
+set_target_properties(rme_save_load_roundtrip_test PROPERTIES CXX_STANDARD_REQUIRED ON)
+target_link_libraries(rme_save_load_roundtrip_test PRIVATE rme_core)
+
+enable_testing()
+add_test(NAME save_load_roundtrip COMMAND rme_save_load_roundtrip_test)
 
 set_property(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT "rme")
 

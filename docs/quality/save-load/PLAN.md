@@ -11,7 +11,7 @@ Execution plan for [`SPEC.md`](../../../SPEC.md) §T. One branch/PR per phase
 | P1 safety | T5, T6, T11, T12 | todo |
 | P2 speed | T7, T8, T13 | todo |
 | P3 observability | T9, T14 | todo (T2, T3 done in PR #1059) |
-| P4 tests | T10, T11 | todo |
+| P4 tests | T10, T11 | done |
 
 Done in PR #1059: T1 `a2a3588f`, T2 `b0f17060`, T3 `6d2d43d7`, T4 `047ec107`.
 
