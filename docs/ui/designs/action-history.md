@@ -821,10 +821,15 @@ Todas no sortables (el orden es el de grabación).
 | Play | `Play` | `ICON_PLAY` | `Enter` | Recorded, mapa coincide, no live | sí, si steps > 500 | Sí, un batch por paso |
 | Pause | `Pause` | `ICON_PAUSE` | `Space` | Playing | no | N/A |
 | Stop playback | `Stop` | `ICON_STOP` | `Esc` | Playing/Paused | no | Los pasos aplicados quedan undoables |
-| Close | `Close` | `ICON_XMARK` | `Esc` | siempre | si Recording, confirmar | N/A |
+| Close | `Close` / `Stop and Close` | `ICON_XMARK` | `Esc` | siempre | si Recording: Yes = stop+close, No = minimizar y seguir grabando, Cancel = no cerrar | N/A |
+| Minimize | `Minimize` | `ICON_WINDOW_MINIMIZE` | — | siempre | no | N/A; la grabación continúa minimizada |
 
 `Play` agrega cada paso con `editor->addBatch(..., 0)`; `stacking_delay = 0`
 para que no se mergeen. El replay se deshabilita en live/busy.
+Si el mapa está al final de la sesión grabada, `Play` ofrece rebobinar al
+índice inicial; si el mapa cambió respecto de ese índice, explica que debe
+volver al estado inicial antes de reproducir. El mensaje de divergencia
+(`Map diverged at step N`) incluye esa misma instrucción.
 
 ### D.6 Entrada
 
@@ -848,6 +853,14 @@ para que no se mergeen. El replay se deshabilita en live/busy.
   `ForgetSessionRecorderDialog()` antes de `Destroy()` (`WD-S06`, `WD-LC02`).
 - `DetachEditor()` en destructor y al cerrar pestaña (`WD-LC01`).
 - El recorder no guarda `Editor*` fuera del ciclo de vida del tab.
+- Posición default: esquina inferior derecha del frame, con margen 24 DIP, para
+  no tapar el centro del mapa. El usuario puede arrastrarlo.
+- `wxMINIMIZE_BOX` + botón `Minimize`: minimizar **no** detiene la grabación;
+  el usuario puede dibujar y restaurar la ventana desde la barra de tareas.
+- Cerrar mientras graba ofrece `Yes = stop+close`, `No = minimize and keep
+  recording`, `Cancel = keep open`; el [×] y el botón Close comparten el flujo.
+- Si el mapa está al final de la sesión grabada, `Play` ofrece rebobinar al
+  índice inicial antes de reproducir; si no, explica el requisito de estado.
 
 ### D.8 Plan de implementación (PR 2, rama `feature/ui-action-history-recorder`)
 
