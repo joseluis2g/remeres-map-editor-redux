@@ -34,6 +34,7 @@
 
 #include <wx/button.h>
 #include <wx/datetime.h>
+#include <wx/display.h>
 #include <wx/filedlg.h>
 #include <wx/gauge.h>
 #include <wx/msgdlg.h>
@@ -52,7 +53,7 @@ constexpr uint64_t kSessionCap = 256ull * 1024ull * 1024ull;
 } // namespace
 
 SessionRecorderWindow::SessionRecorderWindow(wxWindow* parent, Editor* editor) :
-	wxDialog(parent, wxID_ANY, "Session Recorder", wxDefaultPosition, wxDefaultSize,
+	wxDialog(parent, wxID_ANY, "Session Recorder", wxPoint(0, 0), wxDefaultSize,
 		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX | wxMINIMIZE_BOX),
 	editor_(editor) {
 	SetBackgroundColour(Theme::Get(Theme::Role::Surface));
@@ -68,19 +69,7 @@ SessionRecorderWindow::SessionRecorderWindow(wxWindow* parent, Editor* editor) :
 		SetSize(wxSize(width, height));
 	}
 	SetMinSize(FromDIP(wxSize(600, 420)));
-
-	// Keep the map usable: dock the recorder to the bottom-right corner
-	// instead of covering the center of the map.
-	if (wxWindow* parent = GetParent()) {
-		const wxRect rect = parent->GetScreenRect();
-		const wxSize size = GetSize();
-		const int margin = FromDIP(24);
-		const int x = std::max(rect.GetLeft(), rect.GetRight() - size.x - margin);
-		const int y = std::max(rect.GetTop(), rect.GetBottom() - size.y - margin);
-		SetPosition(wxPoint(x, y));
-	} else {
-		CenterOnParent();
-	}
+	PositionNearParent();
 
 	RefreshState();
 	RefreshSteps();
@@ -100,6 +89,30 @@ void SessionRecorderWindow::DetachEditor() {
 	playing_ = false;
 	paused_ = false;
 	editor_ = nullptr;
+}
+
+void SessionRecorderWindow::PositionNearParent() {
+	wxWindow* parent = GetParent();
+	if (!parent) {
+		CenterOnParent();
+		return;
+	}
+
+	const wxRect parent_rect = parent->GetScreenRect();
+	const wxSize size = GetSize();
+	const int margin = FromDIP(24);
+
+	wxRect work_area(0, 0, 1920, 1080);
+	const int display_index = wxDisplay::GetFromWindow(parent);
+	if (display_index != wxNOT_FOUND) {
+		work_area = wxDisplay(display_index).GetClientArea();
+	}
+
+	const int max_x = std::max(work_area.GetLeft(), work_area.GetRight() - size.x);
+	const int max_y = std::max(work_area.GetTop(), work_area.GetBottom() - size.y);
+	const int x = std::clamp(parent_rect.GetRight() - size.x - margin, work_area.GetLeft(), max_x);
+	const int y = std::clamp(parent_rect.GetBottom() - size.y - margin, work_area.GetTop(), max_y);
+	SetPosition(wxPoint(x, y));
 }
 
 void SessionRecorderWindow::InitLayout() {

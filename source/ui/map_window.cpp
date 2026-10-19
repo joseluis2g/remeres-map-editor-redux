@@ -183,6 +183,13 @@ void MapWindow::ShowSessionRecorderDialog() {
 
 	sessionRecorderDialog.reset(new SessionRecorderWindow(this, &editor));
 	sessionRecorderDialog->Show();
+	sessionRecorderDialog->PositionNearParent();
+	SessionRecorderWindow* window = sessionRecorderDialog.get();
+	sessionRecorderDialog->CallAfter([window]() {
+		if (window) {
+			window->PositionNearParent();
+		}
+	});
 }
 
 void MapWindow::CloseSessionRecorderDialog() {

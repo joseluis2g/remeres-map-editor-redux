@@ -43,6 +43,7 @@ public:
 	~SessionRecorderWindow() override;
 
 	void DetachEditor();
+	void PositionNearParent();
 	void OnClose(wxCloseEvent& event);
 
 private:

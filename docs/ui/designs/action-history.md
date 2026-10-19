@@ -853,8 +853,8 @@ volver al estado inicial antes de reproducir. El mensaje de divergencia
   `ForgetSessionRecorderDialog()` antes de `Destroy()` (`WD-S06`, `WD-LC02`).
 - `DetachEditor()` en destructor y al cerrar pestaña (`WD-LC01`).
 - El recorder no guarda `Editor*` fuera del ciclo de vida del tab.
-- Posición default: esquina inferior derecha del frame, con margen 24 DIP, para
-  no tapar el centro del mapa. El usuario puede arrastrarlo.
+- Posición default: esquina inferior derecha del área del mapa, con margen 24
+  DIP, para no tapar el centro. El usuario puede arrastrarlo o minimizarlo.
 - `wxMINIMIZE_BOX` + botón `Minimize`: minimizar **no** detiene la grabación;
   el usuario puede dibujar y restaurar la ventana desde la barra de tareas.
 - Cerrar mientras graba ofrece `Yes = stop+close`, `No = minimize and keep
