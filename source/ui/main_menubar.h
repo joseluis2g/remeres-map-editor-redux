@@ -135,6 +135,7 @@ namespace MenuBar {
 		WIN_INGAME_PREVIEW,
 		WIN_TILE_PROPERTIES,
 		WIN_ACTION_HISTORY,
+		WIN_SESSION_RECORDER,
 		NEW_PALETTE,
 		SHOW_PALETTE,
 		SELECT_HOUSE,
@@ -293,6 +294,7 @@ public:
 	void OnIngamePreviewWindow(wxCommandEvent& event);
 	void OnTilePropertiesWindow(wxCommandEvent& event);
 	void OnActionHistoryWindow(wxCommandEvent& event);
+	void OnSessionRecorderWindow(wxCommandEvent& event);
 	void OnNewPalette(wxCommandEvent& event);
 	void OnShowPalette(wxCommandEvent& event);
 	void OnSelectHousePalette(wxCommandEvent& event);

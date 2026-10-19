@@ -207,6 +207,7 @@
 		<item name="Tool Options" action="WIN_TOOL_OPTIONS" help="Displays the tool options window."/>
 		<item name="Tile Properties" action="WIN_TILE_PROPERTIES" help="Displays the tile properties panel."/>
 		<item name="Action History" action="WIN_ACTION_HISTORY" help="Displays the action history panel."/>
+		<item name="Session Recorder..." action="WIN_SESSION_RECORDER" help="Record and replay an editing session."/>
 		<item name="In-game Preview" action="WIN_INGAME_PREVIEW" help="Displays the in-game preview window."/>
 		<item name="New Palette" action="NEW_PALETTE" help="Creates a new palette."/>
 		<menu name="Palette" special="PALETTE"/>

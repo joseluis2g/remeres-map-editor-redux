@@ -296,7 +296,12 @@ set(rme_H
     ${CMAKE_CURRENT_LIST_DIR}/ui/controls/sortable_list_box.h
     ${CMAKE_CURRENT_LIST_DIR}/ui/controls/modern_button.h
 
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_file.h
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_map.h
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_recorder.h
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_replay.h
     ${CMAKE_CURRENT_LIST_DIR}/ui/action_history/action_history_panel.h
+    ${CMAKE_CURRENT_LIST_DIR}/ui/action_history/session_recorder_window.h
     ${CMAKE_CURRENT_LIST_DIR}/ui/dialogs/goto_position_dialog.h
     ${CMAKE_CURRENT_LIST_DIR}/ui/dialogs/remove_unreachable_dialog.h
     ${CMAKE_CURRENT_LIST_DIR}/ui/dialogs/spawn_validator_window.h
@@ -712,7 +717,12 @@ set(rme_SRC
     ${CMAKE_CURRENT_LIST_DIR}/ui/controls/sortable_list_box.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ui/controls/modern_button.cpp
 
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_file.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_map.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_recorder.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/session/session_replay.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ui/action_history/action_history_panel.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/ui/action_history/session_recorder_window.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ui/dialogs/goto_position_dialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ui/dialogs/remove_unreachable_dialog.cpp
     ${CMAKE_CURRENT_LIST_DIR}/ui/dialogs/spawn_validator_window.cpp

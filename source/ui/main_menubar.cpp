@@ -560,6 +560,14 @@ void MainMenuBar::OnActionHistoryWindow(wxCommandEvent& event) {
 	}
 }
 
+void MainMenuBar::OnSessionRecorderWindow(wxCommandEvent& event) {
+	if (MapTab* tab = g_gui.GetCurrentMapTab()) {
+		if (MapWindow* window = tab->GetView()) {
+			window->ShowSessionRecorderDialog();
+		}
+	}
+}
+
 void MainMenuBar::OnNewPalette(wxCommandEvent& event) {
 	paletteMenuHandler->OnNewPalette(event);
 }

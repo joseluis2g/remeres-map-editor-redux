@@ -22,6 +22,7 @@
 #include "game/sprites.h"
 #include "editor/editor.h"
 #include "rendering/core/map_view_math.h"
+#include "ui/action_history/session_recorder_window.h"
 #include "ui/replace_tool/replace_tool_window.h"
 #include "ui/dialogs/spawn_validator_window.h"
 
@@ -32,6 +33,12 @@ void ReplaceToolWindowDeleter::operator()(ReplaceToolWindow* w) {
 }
 
 void SpawnValidatorWindowDeleter::operator()(SpawnValidatorWindow* w) {
+	if (w) {
+		w->Destroy();
+	}
+}
+
+void SessionRecorderWindowDeleter::operator()(SessionRecorderWindow* w) {
 	if (w) {
 		w->Destroy();
 	}
@@ -92,6 +99,7 @@ MapWindow::MapWindow(wxWindow* parent, Editor& editor) :
 MapWindow::~MapWindow() {
 	DetachReplaceItemsDialog();
 	DetachSpawnValidatorDialog();
+	DetachSessionRecorderDialog();
 }
 
 void MapWindow::ShowReplaceItemsDialog(bool selectionOnly) {
@@ -166,6 +174,36 @@ void MapWindow::ForgetSpawnValidatorDialog() {
 	}
 }
 
+void MapWindow::ShowSessionRecorderDialog() {
+	if (sessionRecorderDialog) {
+		sessionRecorderDialog->Raise();
+		sessionRecorderDialog->SetFocus();
+		return;
+	}
+
+	sessionRecorderDialog.reset(new SessionRecorderWindow(this, &editor));
+	sessionRecorderDialog->Show();
+}
+
+void MapWindow::CloseSessionRecorderDialog() {
+	if (sessionRecorderDialog) {
+		sessionRecorderDialog->DetachEditor();
+		sessionRecorderDialog->Close();
+	}
+}
+
+void MapWindow::DetachSessionRecorderDialog() {
+	if (sessionRecorderDialog) {
+		sessionRecorderDialog->DetachEditor();
+	}
+}
+
+void MapWindow::ForgetSessionRecorderDialog() {
+	if (sessionRecorderDialog) {
+		sessionRecorderDialog.release();
+	}
+}
+
 void MapWindow::SetSize(int x, int y, bool center) {
 	if (x == 0 || y == 0) {
 		return;
@@ -193,6 +231,9 @@ void MapWindow::UpdateDialogs(bool show) {
 	}
 	if (spawnValidatorDialog) {
 		spawnValidatorDialog->Show(show);
+	}
+	if (sessionRecorderDialog) {
+		sessionRecorderDialog->Show(show);
 	}
 }
 
