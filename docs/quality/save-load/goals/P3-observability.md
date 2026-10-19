@@ -45,8 +45,10 @@ status strip right after a save, then again after 6 s.
 
 | date | check | result |
 |---|---|---|
-| | summary visible ≥ 5 s | |
-| | decompress steps observed | |
+| 2026-10-19 | summary visible ≥ 5 s | load: field 0 still `Map loaded: world.otbm (18997668 tiles) in 4.1 s.` at 9.1 s; save: `Map saved: world.otbm (50.8 MB) in 21.4 s.` still there at 8.0 s; both log lines present in `run-*.log` |
+| 2026-10-19 | decompress steps observed | 5 texts over ~400 ms: 0.0/37.0/74.0/111.0/148.0 of 185.0 MB (0/1/2/3/4%), dialog sampled every 10 ms |
+| 2026-10-19 | status bar layout | unchanged: 4 fields, field 0 reused; no new field |
+| 2026-10-19 | FPS tick | still driven by `MapStatusUpdater::UpdateFPS`; it now writes through `StatusManager::SetFpsText`, which yields while a result is held |
 
 ## Goal line
 

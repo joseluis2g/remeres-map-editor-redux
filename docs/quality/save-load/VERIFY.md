@@ -115,6 +115,10 @@ Read after the save, before closing, on a freshly loaded map (same state each ru
 | 2026-10-19 | M6 partial canonical file | possible | **unmeasured** (T5) | kill mid-write |
 | 2026-10-19 | M9 peak memory | **unmeasured** | — | `PeakWorkingSet64` (T13) |
 | 2026-10-19 | M5 cancel latency | **unmeasured** | — | cancel click (T11) |
+| 2026-10-19 | M8 result line survives FPS (load) | field 0 lost within 1 s | `Map loaded: world.otbm (18997668 tiles) in 4.1 s.` still in field 0 at 9.1 s | 53 MB load, left 30% of the status strip captured every 250 ms, SHA256 per crop; log line `Map loaded:` |
+| 2026-10-19 | M8 result line survives FPS (save) | field 0 lost within 1 s | `Map saved: world.otbm (50.8 MB) in 21.4 s.` still in field 0 at 8.0 s | post Save, crop every 250 ms for 8 s; log line `Map saved:` |
+| 2026-10-19 | T14 decompress steps | one 0% step | 0, 1, 2, 3, 4% with 0/37/74/111/148 of 185 MB | dialog text sampled every 10 ms during a 53 MB load; 5 distinct texts |
+| 2026-10-19 | status bar layout | 4 fields | unchanged, field 0 reused with a 6 s hold | source diff + screenshots |
 
 ## Pitfalls seen during this work
 
