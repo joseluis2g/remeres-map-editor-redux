@@ -559,12 +559,29 @@ bool EditorManager::ClearHistory() {
 		g_status.SetStatusText("History cannot be cleared while a selection is in progress.");
 		return false;
 	}
-	if (editor->actionQueue->getSize() == 0) {
+	const size_t size = editor->actionQueue->getSize();
+	const size_t applied = editor->actionQueue->getCurrentIndex();
+	if (size == 0) {
 		return false;
 	}
 
+	const bool reverted = editor->actionQueue->jumpTo(0);
+	if (reverted) {
+		if (!editor->selection.empty()) {
+			g_gui.SetSelectionMode();
+		}
+		g_gui.UpdateMinimap();
+		g_gui.UpdateZonePalette(0);
+		g_gui.UpdateHousePalette(0);
+	}
+
 	editor->actionQueue->clear();
-	g_status.SetStatusText("Undo history cleared.");
+	if (reverted) {
+		g_status.SetStatusText(wxString::Format("Undo history cleared; reverted %zu of %zu retained step(s).", applied, size));
+	} else {
+		g_status.SetStatusText("Undo history cleared.");
+	}
 	g_gui.root->UpdateMenubar();
+	g_gui.root->Refresh();
 	return true;
 }

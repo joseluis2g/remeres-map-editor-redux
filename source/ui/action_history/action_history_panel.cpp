@@ -586,9 +586,15 @@ void ActionHistoryPanel::ConfirmClearHistory() {
 		return;
 	}
 
-	const wxString message = wxString::Format(
-		"Clear the undo history for this map?\n\n%zu actions will be removed. The map will not change. This cannot be undone.",
+	wxString message = wxString::Format(
+		"Revert all %zu applied step(s) and clear the undo history (%zu retained step(s))?\n\nThe map will return to the state at the start of the retained history. This cannot be undone.",
+		snapshot_.current,
 		snapshot_.entries.size());
+	if (snapshot_.dropped_front > 0) {
+		message += wxString::Format(
+			"\n\n%zu older step(s) were already dropped by the undo limit and cannot be reverted.",
+			snapshot_.dropped_front);
+	}
 	if (wxMessageBox(message, "Clear Action History", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING, this) != wxYES) {
 		return;
 	}
