@@ -120,6 +120,7 @@ Read after the save, before closing, on a freshly loaded map (same state each ru
 | 2026-10-19 | V1/V2 kill recovery | rename-away `~` | staged `.tmp`, canonical SHA unchanged | `-Mode kill` |
 | 2026-10-19 | V1/V2 replacement failure | rollback `~` | canonical untouched, path reported | `-Mode readonly` |
 | 2026-10-19 | V10 success cleanliness | `~` removed late | no `.tmp`/`~` after save | `-Mode success` |
+| 2026-10-19 | final re-run @ `b3594af6` | — | cancel 64 ms; kill/readonly/success PASS | `test_save_safety.ps1` on the HEAD binary |
 
 ## Pitfalls seen during this work
 

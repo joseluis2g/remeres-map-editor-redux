@@ -32,21 +32,24 @@ Measured on the reference map: save 18.7 s → **14.4 s**; spawn stage 6.8 s fro
 
 ## 3. Start here
 
-**T5 — temp file + atomic replace** (`PLAN.md` P1). Today the canonical map is renamed
-to `~` *before* writing, so a crash leaves no canonical file and recovery depends on
-`.saving.txt`. Change `EditorPersistence::saveMap` and the writers to:
+**T5/T6 — temp file + atomic replace** (`PLAN.md` P1), implemented on
+`fix/save-atomic-replace`. The canonical map is no longer renamed away before writing:
+each file is staged next to its target, flushed, and only then replaced atomically:
 
 1. write `<target>.tmp` in the target directory;
 2. flush + fsync (`_commit` on Windows, `fsync` on POSIX);
 3. replace atomically (`MoveFileExW(REPLACE_EXISTING|WRITE_THROUGH)`; POSIX `rename`);
 4. same for each aux XML;
-5. keep `~` only as the rollback path when a replace fails.
+5. no `~` in the normal path: a failed write/replace discards the staged temp and
+   leaves the canonical file as it was.
 
 Acceptance: kill the process mid-write → canonical file is the previous generation and
 loads; success → no `.tmp`, no `~`; with `ALWAYS_MAKE_BACKUP` on the previous
 generation survives as `.<timestamp>.<ext>`.
 
-Then T6 (fsync aux), T11 (cancel/kill test), T12 (backup retention).
+Verification: `tests/test_save_safety.ps1` (success/cancel/kill/readonly),
+`tests/save_atomic_harness.ps1 -Mode backup` and `tests/test_atomic_file_cpp.cpp`;
+evidence in `VERIFY.md` and `goals/P1-safety.md`.
 
 ## 4. Rules (non-negotiable)
 

@@ -34,7 +34,7 @@ and loads in ≤ 7 s on the reference machine.
 ## §V invariants
 
 - V1 canonical map file never partial: write temp in target dir, then atomic replace
-- V2 cancel/fail restores previous generation; when restore fails keep `~` + crash marker and tell user path
+- V2 cancel/fail leaves the previous generation canonical; a failed replace reports the target path and discards the staged file (temp+replace needs no restore pass)
 - V3 progress monotonic and named; long stage must show a change at least every 1 s
 - V4 operation modal: editor not usable, window not movable
 - V5 aux XML save deterministic: identical input → identical bytes
@@ -53,7 +53,7 @@ and loads in ≤ 7 s on the reference machine.
 | T2 | x | name files in load/save stages, keep bar open through sidecars | V3!V7!V8 |
 | T3 | x | report spawn stage progress per file with timings | V3!I.xml |
 | T4 | x | single-pass writer for monster+npc spawn XML, byte-identical | V5!V6!I.xml |
-| T5 | x | write OTBM to `*.tmp`, fsync, atomic replace; keep `~` as fallback | V1!V2!I.save |
+| T5 | x | write OTBM to `*.tmp`, fsync, atomic replace; report the path on failure | V1!V2!I.save |
 | T6 | x | fsync sidecar XMLs before replace; document crash window | V1!I.xml |
 | T7 | . | gzip level setting: measure level 1/3/6 time vs size, pick default | V11!I.io-save |
 | T8 | . | log per-stage ms for tiles/houses/zones/waypoints | V8!I.io-save |

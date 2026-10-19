@@ -30,8 +30,8 @@ Change:
 2. Flush + fsync the temp file (POSIX `fsync`, Windows `_commit`).
 3. Replace: POSIX `rename`, Windows `MoveFileExW(..., MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)`.
 4. Same per aux file (XML) once written.
-5. Keep the `~` rename only as the rollback path when a replace fails; remove the
-   "rename away first" step for the normal path.
+5. No `~` in the normal path: the staged temp is discarded when a write or
+   replace fails, and the canonical file stays as it was.
 6. `ALWAYS_MAKE_BACKUP=true`: copy the previous generation to `.<timestamp>.<ext>`
    **before** the replace (copy, not rename, so the canonical file never disappears).
 

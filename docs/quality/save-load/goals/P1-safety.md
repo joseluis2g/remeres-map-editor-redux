@@ -55,7 +55,9 @@ Harness: `VERIFY.md` §4 (byte comparison), §8 (crash / cancel).
 | 2026-10-19 | success: no `.tmp`/`~` | `-Mode success`: PASS. 53 MB map saved in 17.6 s (38 s under parallel test load); no `.tmp`, no `~`; reloads. |
 | 2026-10-19 | cancel ≤250 ms | `-Mode cancel`: PASS. Dialog closed in 48–49 ms; SHA256 unchanged; no `.tmp`/`~`. |
 | 2026-10-19 | replace failure | `-Mode readonly`: PASS. "Save failed" names `empty.otbm` and `empty.otbm.tmp` (Windows error 5); canonical SHA256 unchanged; no `.tmp`. |
-| 2026-10-19 | backup copy kept | Empty-map fixture (`ALWAYS_MAKE_BACKUP=1`): timestamped copies of the previous OTBM + 3 sidecars; `retention=2` kept the 2 newest and pruned the oldest; a non-timestamp sibling was left alone. |
+| 2026-10-19 | backup copy kept | Empty-map fixture (`ALWAYS_MAKE_BACKUP=1`): timestamped copies of the previous OTBM + 3 sidecars; `retention=2` kept the 2 newest and pruned the oldest; a non-timestamp sibling was left alone. Re-run on the 53 MB reference with `save_atomic_harness.ps1 -Mode backup`: same result. |
+| 2026-10-19 | final re-run @ `b3594af6` | `test_save_safety.ps1` success/cancel/kill/readonly: PASS. Cancel acknowledged in **64 ms**; kill kept SHA `CC9992…E8FB` and recovered `world.otbm.tmp` on restart; read-only target kept the canonical file and left no `.tmp`. |
+| 2026-10-19 | backup retention @ `b3594af6` | `save_atomic_harness.ps1 -Mode backup`: PASS. `retention=2`, 3 saves -> exactly 2 `world.<timestamp>.otbm` copies, oldest pruned, no `.tmp`/`~`. |
 | 2026-10-19 | build | `cmake --build build-vs2022 --config Release --target rme --parallel 12` → exit 0. |
 
 ## Goal line (paste into a new session)
