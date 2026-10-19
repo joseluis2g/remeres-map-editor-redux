@@ -40,6 +40,7 @@
 
 #include "io/iomap_otbm.h"
 #include "io/map_xml_io.h"
+#include "io/save_staging.h"
 #include "io/otbm/item_serialization_otbm.h"
 
 // New specialized serialization classes
@@ -50,6 +51,7 @@
 #include "io/otbm/fast_otbm_reader.h"
 #include "io/compression/gzip_stream.h"
 #include "io/compression/gzip_node_file_write_handle.h"
+#include "util/atomic_file.h"
 
 #include <thread>
 #include <atomic>
@@ -667,6 +669,7 @@ bool IOMapOTBM::loadMap(Map& map, const FileName& filename) {
 }
 
 bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
+	save_error_.clear();
 	const std::string magic = g_settings.getInteger(Config::SAVE_WITH_OTB_MAGIC_NUMBER) ? "OTBM" : std::string(4, '\0');
 
 	// Zones created in the editor on a map that had none still need a file for the header to reference
@@ -690,20 +693,27 @@ bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
 	}
 
 	const bool is_compressed = (map.getCompression() == OtbmCompression::Gzip);
+	const std::filesystem::path target_path = toPath(identifier);
+	SaveStaging staging;
+	const std::filesystem::path temp_path = staging.Stage(target_path);
+	const std::string temp_utf8 = AtomicFile::ToUtf8(temp_path);
+
 	std::unique_ptr<NodeFileWriteHandle> f;
 	if (is_compressed) {
-		f = std::make_unique<GzipNodeFileWriteHandle>(toPath(identifier), magic);
+		f = std::make_unique<GzipNodeFileWriteHandle>(temp_path, magic);
 	} else {
-		f = std::make_unique<DiskNodeFileWriteHandle>(std::string(identifier.GetFullPath().utf8_str()), magic);
+		f = std::make_unique<DiskNodeFileWriteHandle>(temp_utf8, magic);
 	}
 
 	if (!f->isOk()) {
-		spdlog::error("Can not open file {} for writing", identifier.GetFullPath().ToStdString());
+		save_error_ = std::format("Could not open '{}' for writing.", temp_utf8);
+		spdlog::error("Can not open file {} for writing", temp_utf8);
 		return false;
 	}
 
 	g_gui.SetLoadText(wxstr(std::format("Writing tiles into {}...", nstr(identifier.GetFullName()))));
 	if (!saveMap(map, *f)) {
+		save_error_ = std::format("Could not write the map data to '{}'.", temp_utf8);
 		return false;
 	}
 
@@ -711,13 +721,20 @@ bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
 		return false;
 	}
 
-	if (is_compressed) {
-		f->close();
-		if (!f->isOk()) {
-			spdlog::error("Failed to write compressed map {}: {}", identifier.GetFullPath().ToStdString(), f->getErrorMessage());
-			return false;
-		}
+	// Both writers keep their last block buffered until close(): flush it before
+	// syncing, and check the handle instead of the file system after the swap.
+	f->close();
+	if (f->error_code != FILE_NO_ERROR) {
+		save_error_ = std::format("Could not write '{}': {}", temp_utf8, f->getErrorMessage());
+		spdlog::error("Failed to write map {}: {}", temp_utf8, f->getErrorMessage());
+		return false;
 	}
+
+	// The OTBM and every sidecar are staged first and only replaced at the very
+	// end, so a cancel or a write failure in any stage leaves every canonical
+	// file untouched. The commit itself is one atomic replace per file; a
+	// failure between two replaces is the documented cross-file window (a
+	// transactional commit across files is a non-goal).
 
 	// Auxiliary companion files: name them in the stages so the dialog says
 	// which files are being written, not just which kind of data.
@@ -749,7 +766,7 @@ bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
 		g_gui.SetLoadDone(percent, wxstr(std::format("Saving spawns ({})...", file)));
 	};
 
-	if (!MapXMLIO::saveSpawns(map, identifier, shouldAbortSave, on_spawn_progress)) {
+	if (!MapXMLIO::saveSpawns(map, identifier, staging, shouldAbortSave, on_spawn_progress)) {
 		spdlog::error("Failed to save spawns!");
 		return false;
 	}
@@ -757,7 +774,7 @@ bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
 	if (!reportSaveStage(kHouseStagePercent, wxstr(std::format("Saving houses ({})...", aux_name(map.getHouseFilename(), "-house.xml"))))) {
 		return false;
 	}
-	if (!MapXMLIO::saveHouses(map, identifier, shouldAbortSave)) {
+	if (!MapXMLIO::saveHouses(map, identifier, staging, shouldAbortSave)) {
 		spdlog::error("IOMapOTBM::saveMapToDisk: Failed to save houses");
 		return false;
 	}
@@ -772,7 +789,7 @@ bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
 			spdlog::info("Auto-created zone file: {}", map.zonefile);
 		}
 		g_gui.SetLoadText(wxstr(std::format("Saving zones ({})...", map.zonefile)));
-		if (!MapXMLIO::saveZones(map, identifier)) {
+		if (!MapXMLIO::saveZones(map, identifier, staging)) {
 			spdlog::error("IOMapOTBM::saveMapToDisk: Failed to save zones");
 			return false;
 		}
@@ -789,21 +806,29 @@ bool IOMapOTBM::saveMapToDisk(Map& map, const FileName& identifier) {
 				map.waypointfile = identifier.GetName() + "-waypoint.xml";
 				spdlog::info("Auto-created waypoint file: {}", map.waypointfile);
 			}
-			if (!MapXMLIO::saveWaypoints(map, identifier, shouldAbortSave)) {
+			if (!MapXMLIO::saveWaypoints(map, identifier, staging, shouldAbortSave)) {
 				spdlog::error("IOMapOTBM::saveMapToDisk: Failed to save waypoints");
 				return false;
 			}
 		} else if (!map.waypointfile.empty()) {
-			if (!MapXMLIO::saveWaypoints(map, identifier, shouldAbortSave)) {
+			if (!MapXMLIO::saveWaypoints(map, identifier, staging, shouldAbortSave)) {
 				spdlog::error("IOMapOTBM::saveMapToDisk: Failed to save waypoints");
 				return false;
 			}
 		}
 	}
 
+	// Nothing is replaced until every file of this save has been written.
 	// An Abort clicked while the last files were written must still discard the
 	// save instead of accepting it and marking the map as clean.
 	if (shouldAbortSave()) {
+		return false;
+	}
+
+	std::string commit_error;
+	if (!staging.CommitAll(commit_error)) {
+		save_error_ = commit_error;
+		spdlog::error("IOMapOTBM::saveMapToDisk: {}", commit_error);
 		return false;
 	}
 

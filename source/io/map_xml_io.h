@@ -8,10 +8,12 @@
 #include <string>
 #include <functional>
 #include <utility>
+#include <vector>
 #include "ext/pugixml.hpp"
 
 class Map;
 class wxFileName;
+class SaveStaging;
 
 /**
  * @brief Helper class to handle XML auxiliary map files (Houses, Spawns, Waypoints)
@@ -35,26 +37,31 @@ public:
 	// shouldCancel is polled while the document is built; returning true aborts.
 	// report follows the whole stage, so the monster pass covers its first half
 	// and the NPC pass the second one.
-	static bool saveSpawns(const Map& map, const wxFileName& dir, const CancelCheck& shouldCancel = {}, const ProgressReport& report = {});
+	static bool saveSpawns(const Map& map, const wxFileName& dir, SaveStaging& staging, const CancelCheck& shouldCancel = {}, const ProgressReport& report = {});
 
 	// Houses
 	static bool loadHouses(Map& map, const wxFileName& dir);
 	static bool loadHouses(Map& map, pugi::xml_document& doc);
-	static bool saveHouses(const Map& map, const wxFileName& dir, const CancelCheck& shouldCancel = {});
+	static bool saveHouses(const Map& map, const wxFileName& dir, SaveStaging& staging, const CancelCheck& shouldCancel = {});
 	static bool saveHouses(const Map& map, pugi::xml_document& doc, const CancelCheck& shouldCancel = {});
 
 	// Zones (Crystal Server)
 	static bool loadZones(Map& map, const wxFileName& dir);
-	static bool saveZones(const Map& map, const wxFileName& dir);
+	static bool saveZones(const Map& map, const wxFileName& dir, SaveStaging& staging);
 
 	// Waypoints
 	static bool loadWaypoints(Map& map, const wxFileName& dir, bool replace = true);
 	static bool loadWaypoints(Map& map, pugi::xml_document& doc, bool replace = true);
-	static bool saveWaypoints(const Map& map, const wxFileName& dir, const CancelCheck& shouldCancel = {});
+	static bool saveWaypoints(const Map& map, const wxFileName& dir, SaveStaging& staging, const CancelCheck& shouldCancel = {});
 	static bool saveWaypoints(const Map& map, pugi::xml_document& doc, const CancelCheck& shouldCancel = {});
 	static bool loadWaypoints(Map& map, pugi::xml_node node, bool replace = true);
 
 	static std::pair<std::string, std::string> normalizeMapFilePaths(const wxFileName& dir, const std::string& filename);
+
+	// Absolute (UTF-8) sidecar paths that saveMapToDisk writes for this map.
+	// Mirrors the name/version rules of the save functions so a caller can take
+	// copies before the atomic replace without renaming the canonical files.
+	static std::vector<std::string> collectSaveTargets(const Map& map, const wxFileName& dir);
 };
 
 #endif // RME_MAP_XML_IO_H_

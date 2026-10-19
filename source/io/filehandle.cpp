@@ -581,11 +581,16 @@ DiskNodeFileWriteHandle::~DiskNodeFileWriteHandle() {
 }
 
 void DiskNodeFileWriteHandle::close() {
-	if (file) {
-		renewCache();
-		file.reset();
-		error_code = FILE_NO_ERROR;
+	if (!file) {
+		return;
 	}
+	// Renew first so the last cache block is written, then flush stdio. Do not
+	// clear error_code: callers check it after close() before replacing the file.
+	renewCache();
+	if (file && ::fflush(file.get()) != 0) {
+		error_code = FILE_WRITE_ERROR;
+	}
+	file.reset();
 }
 
 bool DiskNodeFileWriteHandle::renewCache() {

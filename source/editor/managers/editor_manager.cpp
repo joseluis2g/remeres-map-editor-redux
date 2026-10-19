@@ -190,6 +190,21 @@ bool EditorManager::ShouldSave() {
 }
 
 bool EditorManager::SaveCurrentMap(FileName fileName, bool showdialog) {
+	if (save_in_progress_) {
+		spdlog::warn("EditorManager::SaveCurrentMap - save already in progress, ignoring request");
+		return false;
+	}
+
+	struct SaveScope {
+		bool& flag;
+		explicit SaveScope(bool& value) : flag(value) {
+			flag = true;
+		}
+		~SaveScope() {
+			flag = false;
+		}
+	} save_scope(save_in_progress_);
+
 	MapTab* mapTab = GetCurrentMapTab();
 	if (mapTab) {
 		Editor* editor = mapTab->GetEditor();

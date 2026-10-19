@@ -4,6 +4,8 @@
 
 #include "app/main.h"
 #include "map_xml_io.h"
+#include "io/save_staging.h"
+#include "util/atomic_file.h"
 #include "map/map.h"
 #include "map/tile.h"
 #include "game/creatures.h"
@@ -20,6 +22,7 @@
 #include <format>
 #include <filesystem>
 #include <ranges>
+#include <string_view>
 
 std::pair<std::string, std::string> MapXMLIO::normalizeMapFilePaths(const wxFileName& dir, const std::string& filename) {
 	wxFileName resolved(dir.GetPath(wxPATH_GET_SEPARATOR | wxPATH_GET_VOLUME), wxstr(filename));
@@ -43,6 +46,33 @@ std::pair<std::string, std::string> MapXMLIO::normalizeMapFilePaths(const wxFile
 	return { utf8_path, encoded_path };
 }
 
+std::vector<std::string> MapXMLIO::collectSaveTargets(const Map& map, const wxFileName& dir) {
+	std::vector<std::string> targets;
+	const auto add = [&targets, &dir](const std::string& configured, std::string_view suffix) {
+		const std::string name = configured.empty() ? nstr(dir.GetName()) + std::string(suffix) : configured;
+		targets.push_back(normalizeMapFilePaths(dir, name).first);
+	};
+
+	if (map.getVersion().otbm == MAP_OTBM_5) {
+		add(map.getMonsterFilename(), "-monster.xml");
+		add(map.getNpcFilename(), "-npc.xml");
+		add(map.getHouseFilename(), "-house.xml");
+		if (!map.zones.empty()) {
+			add(map.zonefile, "-zones.xml");
+		}
+	} else {
+		add(map.getSpawnFilename(), "-spawn.xml");
+		add(map.getHouseFilename(), "-house.xml");
+	}
+
+	const auto waypoint_format = static_cast<Config::WaypointStorageFormat>(g_settings.getInteger(Config::WAYPOINT_STORAGE_FORMAT));
+	const bool waypoint_xml = waypoint_format == Config::WaypointStorageFormat::XML || waypoint_format == Config::WaypointStorageFormat::BOTH;
+	if (waypoint_xml && (map.waypoints.size() > 0 || !map.waypointfile.empty())) {
+		add(map.waypointfile, "-waypoint.xml");
+	}
+	return targets;
+}
+
 namespace {
 	enum class CreatureFilter {
 		All,
@@ -64,15 +94,22 @@ namespace {
 #endif
 	}
 
-	bool saveXMLFile(const pugi::xml_document& doc, const std::string& path_utf8, const std::string& path_local) {
+	bool saveXMLFile(const pugi::xml_document& doc, SaveStaging& staging, const std::string& path_utf8, const std::string& path_local) {
 		std::error_code ec;
+		const std::filesystem::path target = AtomicFile::FromUtf8(path_utf8);
+		std::filesystem::create_directories(target.parent_path(), ec);
+
+		const std::filesystem::path staged = staging.Stage(target);
 #if defined(_WIN32)
-		std::filesystem::create_directories(std::filesystem::path(wxstr(path_utf8).wc_str()).parent_path(), ec);
-		return doc.save_file(wxstr(path_utf8).wc_str(), "\t", pugi::format_default, pugi::encoding_utf8);
+		const std::wstring native = staged.wstring();
+		const bool saved = doc.save_file(native.c_str(), "\t", pugi::format_default, pugi::encoding_utf8);
 #else
-		std::filesystem::create_directories(std::filesystem::path(path_utf8).parent_path(), ec);
-		return doc.save_file(path_utf8.c_str(), "\t", pugi::format_default, pugi::encoding_utf8);
+		const bool saved = doc.save_file(staged.c_str(), "\t", pugi::format_default, pugi::encoding_utf8);
 #endif
+		if (!saved) {
+			spdlog::error("MapXMLIO: Could not write XML file '{}'", path_utf8);
+		}
+		return saved;
 	}
 
 	// OTBM 5 splits spawns into a monster file and an NPC file, each with its own tag names
@@ -349,7 +386,7 @@ namespace {
 		}));
 	}
 
-	bool saveSpawnFile(const Map& map, const wxFileName& dir, const std::string& filename, const SpawnFileFormat& format, const MapXMLIO::CancelCheck& shouldCancel, const ItemProgress& report) {
+	bool saveSpawnFile(const Map& map, const wxFileName& dir, const std::string& filename, const SpawnFileFormat& format, SaveStaging& staging, const MapXMLIO::CancelCheck& shouldCancel, const ItemProgress& report) {
 		if (filename.empty()) {
 			return false;
 		}
@@ -358,7 +395,7 @@ namespace {
 		const auto started = std::chrono::steady_clock::now();
 		pugi::xml_document doc;
 		if (writeSpawnDocument(map, doc, format, shouldCancel, report)) {
-			if (saveXMLFile(doc, paths.first, paths.second)) {
+			if (saveXMLFile(doc, staging, paths.first, paths.second)) {
 				spdlog::info("MapXMLIO: Wrote spawns file '{}' in {:.0f} ms", paths.second,
 					std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
 				return true;
@@ -531,7 +568,7 @@ bool MapXMLIO::loadSpawns(Map& map, pugi::xml_document& doc) {
 	return true;
 }
 
-bool MapXMLIO::saveSpawns(const Map& map, const wxFileName& dir, const CancelCheck& shouldCancel, const ProgressReport& report) {
+bool MapXMLIO::saveSpawns(const Map& map, const wxFileName& dir, SaveStaging& staging, const CancelCheck& shouldCancel, const ProgressReport& report) {
 	// The stage reports against the spawn list; the label travels with it so the
 	// dialog can name what is being written.
 	const auto withLabel = [&report](const std::string& label) -> ItemProgress {
@@ -556,7 +593,7 @@ bool MapXMLIO::saveSpawns(const Map& map, const wxFileName& dir, const CancelChe
 
 		const auto monsterPaths = normalizeMapFilePaths(dir, monsterFile);
 		const auto npcPaths = normalizeMapFilePaths(dir, npcFile);
-		if (!saveXMLFile(monsterDoc, monsterPaths.first, monsterPaths.second) || !saveXMLFile(npcDoc, npcPaths.first, npcPaths.second)) {
+		if (!saveXMLFile(monsterDoc, staging, monsterPaths.first, monsterPaths.second) || !saveXMLFile(npcDoc, staging, npcPaths.first, npcPaths.second)) {
 			return false;
 		}
 		spdlog::info("MapXMLIO: Wrote spawns '{}' and '{}' in {:.0f} ms", monsterPaths.second, npcPaths.second,
@@ -565,7 +602,7 @@ bool MapXMLIO::saveSpawns(const Map& map, const wxFileName& dir, const CancelChe
 	}
 
 	const std::string spawnFile = map.getSpawnFilename().empty() ? (nstr(dir.GetName()) + "-spawn.xml") : map.getSpawnFilename();
-	return saveSpawnFile(map, dir, spawnFile, STANDARD_SPAWN_FILE, shouldCancel, withLabel(spawnFile));
+	return saveSpawnFile(map, dir, spawnFile, STANDARD_SPAWN_FILE, staging, shouldCancel, withLabel(spawnFile));
 }
 
 bool MapXMLIO::loadHouses(Map& map, const wxFileName& dir) {
@@ -637,13 +674,13 @@ bool MapXMLIO::loadHouses(Map& map, pugi::xml_document& doc) {
 	return true;
 }
 
-bool MapXMLIO::saveHouses(const Map& map, const wxFileName& dir, const CancelCheck& shouldCancel) {
+bool MapXMLIO::saveHouses(const Map& map, const wxFileName& dir, SaveStaging& staging, const CancelCheck& shouldCancel) {
 	const std::string houseFile = map.getHouseFilename().empty() ? (nstr(dir.GetName()) + "-house.xml") : map.getHouseFilename();
 	auto paths = normalizeMapFilePaths(dir, houseFile);
 
 	pugi::xml_document doc;
 	if (saveHouses(map, doc, shouldCancel)) {
-		return saveXMLFile(doc, paths.first, paths.second);
+		return saveXMLFile(doc, staging, paths.first, paths.second);
 	}
 	return false;
 }
@@ -723,7 +760,7 @@ bool MapXMLIO::loadZones(Map& map, const wxFileName& dir) {
 	return true;
 }
 
-bool MapXMLIO::saveZones(const Map& map, const wxFileName& dir) {
+bool MapXMLIO::saveZones(const Map& map, const wxFileName& dir, SaveStaging& staging) {
 	auto paths = normalizeMapFilePaths(dir, map.zonefile);
 
 	pugi::xml_document doc;
@@ -736,7 +773,7 @@ bool MapXMLIO::saveZones(const Map& map, const wxFileName& dir) {
 		zoneNode.append_attribute("name") = zone.name.c_str();
 		zoneNode.append_attribute("zoneid") = zone.id;
 	}
-	return saveXMLFile(doc, paths.first, paths.second);
+	return saveXMLFile(doc, staging, paths.first, paths.second);
 }
 
 bool MapXMLIO::loadWaypoints(Map& map, const wxFileName& dir, bool replace) {
@@ -779,12 +816,12 @@ bool MapXMLIO::loadWaypoints(Map& map, pugi::xml_document& doc, bool replace) {
 	return loadWaypoints(map, doc.child("waypoints"), replace);
 }
 
-bool MapXMLIO::saveWaypoints(const Map& map, const wxFileName& dir, const CancelCheck& shouldCancel) {
+bool MapXMLIO::saveWaypoints(const Map& map, const wxFileName& dir, SaveStaging& staging, const CancelCheck& shouldCancel) {
 	auto paths = normalizeMapFilePaths(dir, map.waypointfile);
 
 	pugi::xml_document doc;
 	if (saveWaypoints(map, doc, shouldCancel)) {
-		return saveXMLFile(doc, paths.first, paths.second);
+		return saveXMLFile(doc, staging, paths.first, paths.second);
 	}
 	return false;
 }

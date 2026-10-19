@@ -24,6 +24,7 @@
 #include "util/system_specs.h"
 #include "rendering/core/hardware_profile.h"
 #include "editor/hotkey_manager.h"
+#include "io/save_staging.h"
 
 #include "game/sprites.h"
 #include "ui/icons/editor_icon_registry.h"
@@ -258,6 +259,10 @@ bool Application::OnInit() {
 		m_updater->connect(g_gui.root);
 	}
 #endif
+
+	// A save killed mid-write leaves staged "*.tmp" files next to the map; remove
+	// them before the map is opened so they never look like a generation.
+	SaveStaging::RecoverFromCrashMarker();
 
 	FileName save_failed_file = FileSystem::GetLocalDataDirectory();
 	save_failed_file.SetName(".saving.txt");

@@ -18,6 +18,7 @@
 #define RME_IOMAP_OTBM_H_
 
 #include <vector>
+#include <string>
 #include <wx/datetime.h>
 #include <wx/string.h>
 #include "io/iomap.h"
@@ -109,6 +110,12 @@ public:
 	bool loadMap(Map& map, const FileName& identifier) override;
 	bool saveMap(Map& map, const FileName& identifier) override;
 
+	// Set when the last save failed; names the staged or target file that could
+	// not be written or replaced, so the caller can show it to the user.
+	const std::string& getSaveError() const {
+		return save_error_;
+	}
+
 protected:
 	static bool getVersionInfo(NodeFileReadHandle* f, MapVersion& out_ver);
 
@@ -123,6 +130,9 @@ protected:
 	bool writeTileData(const Map& map, NodeFileWriteHandle& f);
 	void writeTowns(const Map& map, NodeFileWriteHandle& f);
 	WriteResult writeWaypoints(const Map& map, NodeFileWriteHandle& f, MapVersion mapVersion);
+
+private:
+	std::string save_error_;
 };
 
 #endif

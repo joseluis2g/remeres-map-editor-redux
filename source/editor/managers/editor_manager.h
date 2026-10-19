@@ -56,6 +56,12 @@ public:
 	bool CanRedo();
 	bool DoUndo();
 	bool DoRedo();
+
+private:
+	// The save progress dialog pumps the event loop, so a second Save command
+	// can be dispatched while the first is still writing. Never let two saves
+	// stage the same "*.tmp" files.
+	bool save_in_progress_ = false;
 };
 
 extern EditorManager g_editors;
