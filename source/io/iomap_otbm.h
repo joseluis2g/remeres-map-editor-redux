@@ -109,6 +109,14 @@ public:
 	bool loadMap(Map& map, const FileName& identifier) override;
 	bool saveMap(Map& map, const FileName& identifier) override;
 
+	// Memory-backed entry points used by the session recorder/replay.
+	bool saveMapToMemory(Map& map, MemoryNodeFileWriteHandle& handle) {
+		return saveMap(map, handle);
+	}
+	bool loadMapFromMemory(Map& map, const uint8_t* data, size_t size) {
+		return loadMapFast(map, data, size);
+	}
+
 protected:
 	static bool getVersionInfo(NodeFileReadHandle* f, MapVersion& out_ver);
 

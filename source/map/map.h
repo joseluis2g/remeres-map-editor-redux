@@ -59,6 +59,9 @@ public:
 	// Query information about the map
 
 	MapVersion getVersion() const;
+	void setVersion(const MapVersion& version) {
+		mapVersion = version;
+	}
 	// Returns true if any change has been done since last save
 	bool hasChanged() const;
 	// Makes a change, doesn't matter what. Just so that it asks when saving (Also adds a * to the window title)
