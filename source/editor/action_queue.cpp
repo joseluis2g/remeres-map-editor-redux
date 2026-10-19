@@ -144,6 +144,10 @@ void ActionQueue::addBatch(std::unique_ptr<BatchAction> batch, int stacking_dela
 		return;
 	}
 
+	if (onActionRecorded) {
+		onActionRecorded(*batch);
+	}
+
 	while (current != actions.size()) {
 		memory_size -= actions.back()->memsize();
 		actions.pop_back();

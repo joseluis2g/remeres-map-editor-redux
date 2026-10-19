@@ -92,6 +92,10 @@ public:
 	// Observer used by UI panels. Called after add/undo/redo/clear/jump.
 	std::function<void()> onHistoryChange;
 
+	// Observer used by the session recorder. Receives the batch before it is
+	// merged or trimmed; the map already contains the committed changes.
+	std::function<void(const BatchAction&)> onActionRecorded;
+
 protected:
 	void notifyHistoryChange();
 

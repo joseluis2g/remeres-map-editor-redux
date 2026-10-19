@@ -83,6 +83,9 @@ public:
 	ChangeType getType() const {
 		return type;
 	}
+	[[nodiscard]] const Position& getPosition() const {
+		return position;
+	}
 	const Tile* getTile() const;
 	const HouseExitChangeData* getHouseExitData() const;
 	const WaypointChangeData* getWaypointData() const;
@@ -132,6 +135,9 @@ public:
 	ActionIdentifier getType() const {
 		return type;
 	}
+	[[nodiscard]] const ChangeList& getChanges() const {
+		return changes;
+	}
 
 	void commit(DirtyList* dirty_list);
 	bool isCommited() const {
@@ -170,6 +176,9 @@ public:
 	}
 	ActionIdentifier getType() const {
 		return type;
+	}
+	[[nodiscard]] const ActionVector& getActions() const {
+		return batch;
 	}
 
 	virtual void addAction(std::unique_ptr<Action> action);
