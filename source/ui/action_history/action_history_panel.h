@@ -28,7 +28,7 @@ class Editor;
 class MapTabbook;
 class NanoVGTableCtrl;
 class PaletteSearchCtrl;
-class TableRow;
+struct TableRow;
 class wxButton;
 class wxChoice;
 class wxStaticText;
