@@ -54,6 +54,7 @@ private:
 	void OnPlay(wxCommandEvent& event);
 	void OnPause(wxCommandEvent& event);
 	void OnStop(wxCommandEvent& event);
+	void OnMinimize(wxCommandEvent& event);
 	void OnCloseButton(wxCommandEvent& event);
 	void OnCharHook(wxKeyEvent& event);
 
@@ -80,6 +81,7 @@ private:
 	wxButton* play_button = nullptr;
 	wxButton* pause_button = nullptr;
 	wxButton* stop_button = nullptr;
+	wxButton* minimize_button = nullptr;
 	wxButton* close_button = nullptr;
 	wxGauge* progress = nullptr;
 	wxStaticText* state_label = nullptr;
@@ -91,6 +93,7 @@ private:
 	bool playing_ = false;
 	bool paused_ = false;
 	bool replay_finished_ = false;
+	size_t record_start_index_ = 0;
 	std::string last_error_;
 };
 

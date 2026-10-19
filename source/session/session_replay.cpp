@@ -124,7 +124,10 @@ bool SessionReplay::VerifyPreState(const StepRecord& step, std::string& error) {
 		return false;
 	}
 	if (HashBytes(blob) != step.pre_state_hash) {
-		error = std::format("Map diverged at step {}.", step.index);
+		error = std::format(
+			"Map diverged at step {}. The map is not at the recording start state. "
+			"Undo the recorded steps or reload the map before replaying.",
+			step.index);
 		return false;
 	}
 	return true;

@@ -53,7 +53,7 @@ constexpr uint64_t kSessionCap = 256ull * 1024ull * 1024ull;
 
 SessionRecorderWindow::SessionRecorderWindow(wxWindow* parent, Editor* editor) :
 	wxDialog(parent, wxID_ANY, "Session Recorder", wxDefaultPosition, wxDefaultSize,
-		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX),
+		wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER | wxMAXIMIZE_BOX | wxMINIMIZE_BOX),
 	editor_(editor) {
 	SetBackgroundColour(Theme::Get(Theme::Role::Surface));
 
@@ -68,7 +68,19 @@ SessionRecorderWindow::SessionRecorderWindow(wxWindow* parent, Editor* editor) :
 		SetSize(wxSize(width, height));
 	}
 	SetMinSize(FromDIP(wxSize(600, 420)));
-	CenterOnParent();
+
+	// Keep the map usable: dock the recorder to the bottom-right corner
+	// instead of covering the center of the map.
+	if (wxWindow* parent = GetParent()) {
+		const wxRect rect = parent->GetScreenRect();
+		const wxSize size = GetSize();
+		const int margin = FromDIP(24);
+		const int x = std::max(rect.GetLeft(), rect.GetRight() - size.x - margin);
+		const int y = std::max(rect.GetTop(), rect.GetBottom() - size.y - margin);
+		SetPosition(wxPoint(x, y));
+	} else {
+		CenterOnParent();
+	}
 
 	RefreshState();
 	RefreshSteps();
@@ -163,6 +175,12 @@ void SessionRecorderWindow::InitLayout() {
 
 	auto* footer = newd wxBoxSizer(wxHORIZONTAL);
 	footer->AddStretchSpacer(1);
+
+	minimize_button = newd wxButton(this, wxID_ANY, "Minimize", wxDefaultPosition, FromDIP(wxSize(-1, 32)));
+	minimize_button->SetBitmap(IMAGE_MANAGER.GetBitmap(ICON_WINDOW_MINIMIZE, wxSize(16, 16)));
+	minimize_button->SetFont(Theme::GetFont(9, false));
+	footer->Add(minimize_button, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, Theme::Grid(1));
+
 	close_button = newd wxButton(this, wxID_ANY, "Close", wxDefaultPosition, FromDIP(wxSize(-1, 32)));
 	close_button->SetBitmap(IMAGE_MANAGER.GetBitmap(ICON_XMARK, wxSize(16, 16)));
 	close_button->SetFont(Theme::GetFont(10, true));
@@ -178,6 +196,7 @@ void SessionRecorderWindow::BindEvents() {
 	play_button->Bind(wxEVT_BUTTON, &SessionRecorderWindow::OnPlay, this);
 	pause_button->Bind(wxEVT_BUTTON, &SessionRecorderWindow::OnPause, this);
 	stop_button->Bind(wxEVT_BUTTON, &SessionRecorderWindow::OnStop, this);
+	minimize_button->Bind(wxEVT_BUTTON, &SessionRecorderWindow::OnMinimize, this);
 	close_button->Bind(wxEVT_BUTTON, &SessionRecorderWindow::OnCloseButton, this);
 
 	Bind(wxEVT_CLOSE_WINDOW, &SessionRecorderWindow::OnClose, this);
@@ -198,7 +217,8 @@ bool SessionRecorderWindow::CanRecord() const {
 
 bool SessionRecorderWindow::CanPlay() const {
 	return editor_ && !editor_->live_manager.IsLive() && !editor_->selection.isBusy()
-		&& !Recording() && !path_.empty() && std::filesystem::exists(path_);
+		&& !Recording() && !path_.empty() && std::filesystem::exists(path_)
+		&& (!recorder_ || recorder_->StepCount() > 0);
 }
 
 void SessionRecorderWindow::RefreshState() {
@@ -213,6 +233,7 @@ void SessionRecorderWindow::RefreshState() {
 	pause_button->SetLabel(paused_ ? "Resume" : "Pause");
 	stop_button->Enable(recording || playing);
 	browse_button->Enable(!recording && !playing);
+	close_button->SetLabel(recording ? "Stop and Close" : "Close");
 
 	if (recording) {
 		const size_t steps = recorder_->StepCount();
@@ -371,6 +392,7 @@ void SessionRecorderWindow::OnRecord(wxCommandEvent&) {
 	paused_ = false;
 	replay_finished_ = false;
 	last_error_.clear();
+	record_start_index_ = editor_->actionQueue ? editor_->actionQueue->getCurrentIndex() : 0;
 
 	recorder_ = std::make_unique<rme::session::SessionRecorder>(*editor_, path_);
 	recorder_->onStepRecorded = [this]() {
@@ -416,6 +438,38 @@ void SessionRecorderWindow::OnPlay(wxCommandEvent&) {
 	if (path_.empty() || !std::filesystem::exists(path_)) {
 		wxMessageBox("Choose an existing .rmsession file first.", "Session Recorder", wxOK | wxICON_INFORMATION, this);
 		return;
+	}
+	if (!editor_->actionQueue) {
+		wxMessageBox("The editor has no action queue.", "Session Recorder", wxOK | wxICON_ERROR, this);
+		return;
+	}
+
+	if (recorder_ && recorder_->StepCount() > 0) {
+		const size_t recorded = recorder_->StepCount();
+		const size_t start = record_start_index_;
+		const size_t current = editor_->actionQueue->getCurrentIndex();
+
+		if (current == start + recorded) {
+			const int answer = wxMessageBox(
+				"The map is at the end of the recorded session. Rewind to the start before replaying?",
+				"Session Replay",
+				wxYES_NO | wxICON_QUESTION,
+				this);
+			if (answer != wxYES) {
+				return;
+			}
+			if (!g_gui.DoJumpToHistory(start)) {
+				wxMessageBox("Could not rewind the map to the recording start.", "Session Replay", wxOK | wxICON_ERROR, this);
+				return;
+			}
+		} else if (current != start) {
+			wxMessageBox(
+				"The map is not at the state where recording started. Undo the edits (or reload the map) before replaying.",
+				"Session Replay",
+				wxOK | wxICON_WARNING,
+				this);
+			return;
+		}
 	}
 
 	recorder_.reset();
@@ -495,6 +549,10 @@ void SessionRecorderWindow::PlayNext() {
 	}
 }
 
+void SessionRecorderWindow::OnMinimize(wxCommandEvent&) {
+	Iconize(true);
+}
+
 void SessionRecorderWindow::OnCloseButton(wxCommandEvent&) {
 	Close();
 }
@@ -502,11 +560,19 @@ void SessionRecorderWindow::OnCloseButton(wxCommandEvent&) {
 void SessionRecorderWindow::OnClose(wxCloseEvent& event) {
 	if (Recording()) {
 		const int answer = wxMessageBox(
-			"Stop recording and close the Session Recorder?",
+			"The session is still recording.\n\n"
+			"Yes: stop recording and close.\n"
+			"No: minimize the recorder and keep recording.\n"
+			"Cancel: keep the window open.",
 			"Session Recorder",
-			wxYES_NO | wxNO_DEFAULT | wxICON_QUESTION,
+			wxYES_NO | wxCANCEL | wxNO_DEFAULT | wxICON_QUESTION,
 			this);
-		if (answer != wxYES) {
+		if (answer == wxCANCEL) {
+			event.Veto();
+			return;
+		}
+		if (answer == wxNO) {
+			Iconize(true);
 			event.Veto();
 			return;
 		}
