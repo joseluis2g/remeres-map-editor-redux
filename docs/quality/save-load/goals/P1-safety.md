@@ -51,10 +51,12 @@ Harness: `VERIFY.md` §4 (byte comparison), §8 (crash / cancel).
 
 | date | check | result |
 |---|---|---|
-| | kill mid-write | |
-| | success: no `.tmp`/`~` | |
-| | cancel ≤250 ms | |
-| | backup copy kept | |
+| 2026-10-19 | kill mid-write | `tests/test_save_safety.ps1 -Mode kill`: PASS. 53 MB `world.otbm` SHA256 `480C…8044` before and after the kill and after restart; `world.otbm.tmp` present at kill and removed by startup recovery; previous map loads. |
+| 2026-10-19 | success: no `.tmp`/`~` | `-Mode success`: PASS. 53 MB map saved in 17.6 s (38 s under parallel test load); no `.tmp`, no `~`; reloads. |
+| 2026-10-19 | cancel ≤250 ms | `-Mode cancel`: PASS. Dialog closed in 48–49 ms; SHA256 unchanged; no `.tmp`/`~`. |
+| 2026-10-19 | replace failure | `-Mode readonly`: PASS. "Save failed" names `empty.otbm` and `empty.otbm.tmp` (Windows error 5); canonical SHA256 unchanged; no `.tmp`. |
+| 2026-10-19 | backup copy kept | Empty-map fixture (`ALWAYS_MAKE_BACKUP=1`): timestamped copies of the previous OTBM + 3 sidecars; `retention=2` kept the 2 newest and pruned the oldest; a non-timestamp sibling was left alone. |
+| 2026-10-19 | build | `cmake --build build-vs2022 --config Release --target rme --parallel 12` → exit 0. |
 
 ## Goal line (paste into a new session)
 

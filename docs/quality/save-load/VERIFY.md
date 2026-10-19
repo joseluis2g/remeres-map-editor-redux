@@ -99,8 +99,10 @@ Read after the save, before closing, on a freshly loaded map (same state each ru
   send `BM_CLICK` to it; assert `Cancelling...` within 250 ms, then the canonical file
   parses and no `.tmp`/`~` remain.
 - **Kill**: `Stop-Process -Id $pid -Force` mid-write; then load the canonical file and
-  assert it is the previous generation. `~` + `.saving.txt` may remain (expected on
-  the rename-away model, must not on the temp+replace model after T5).
+  assert it is the previous generation. The staged `<map>.otbm.tmp` remains on disk
+  until the next start; `SaveStaging::RecoverFromCrashMarker()` removes it then, and
+  a crash marker `.saving-tmp.<pid>.txt` records the targets (a live instance's
+  marker/temp is never touched). `~` is not created by the temp+replace path.
 
 ## Evidence log
 
@@ -112,9 +114,12 @@ Read after the save, before closing, on a freshly loaded map (same state each ru
 | 2026-10-19 | M7 spawn XML determinism | unknown | identical | SHA256, same input, two binaries |
 | 2026-10-18 | M4 closing dialog centred | off-monitor | centred, 2722,472–3078,547 | window rects |
 | 2026-10-19 | V4 not draggable | yes (tool frame) | no | real mouse drag |
-| 2026-10-19 | M6 partial canonical file | possible | **unmeasured** (T5) | kill mid-write |
+| 2026-10-19 | M6 partial canonical file | possible | **never** | `test_save_safety.ps1 -Mode kill` (SHA before/after, restart recovery) |
 | 2026-10-19 | M9 peak memory | **unmeasured** | — | `PeakWorkingSet64` (T13) |
-| 2026-10-19 | M5 cancel latency | **unmeasured** | — | cancel click (T11) |
+| 2026-10-19 | M5 cancel latency | unmeasured | 48–49 ms | `test_save_safety.ps1 -Mode cancel` |
+| 2026-10-19 | V1/V2 kill recovery | rename-away `~` | staged `.tmp`, canonical SHA unchanged | `-Mode kill` |
+| 2026-10-19 | V1/V2 replacement failure | rollback `~` | canonical untouched, path reported | `-Mode readonly` |
+| 2026-10-19 | V10 success cleanliness | `~` removed late | no `.tmp`/`~` after save | `-Mode success` |
 
 ## Pitfalls seen during this work
 

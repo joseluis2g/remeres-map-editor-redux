@@ -8,7 +8,7 @@ Execution plan for [`SPEC.md`](../../../SPEC.md) §T. One branch/PR per phase
 | phase | tasks | state |
 |---|---|---|
 | P0 baseline + harness | — | done (protocol in `VERIFY.md`) |
-| P1 safety | T5, T6, T11, T12 | todo |
+| P1 safety | T5, T6, T11, T12 | done on `fix/save-atomic-replace` |
 | P2 speed | T7, T8, T13 | todo |
 | P3 observability | T9, T14 | todo (T2, T3 done in PR #1059) |
 | P4 tests | T10, T11 | todo |

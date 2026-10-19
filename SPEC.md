@@ -53,14 +53,14 @@ and loads in ≤ 7 s on the reference machine.
 | T2 | x | name files in load/save stages, keep bar open through sidecars | V3!V7!V8 |
 | T3 | x | report spawn stage progress per file with timings | V3!I.xml |
 | T4 | x | single-pass writer for monster+npc spawn XML, byte-identical | V5!V6!I.xml |
-| T5 | . | write OTBM to `*.tmp`, fsync, atomic replace; keep `~` as fallback | V1!V2!I.save |
-| T6 | . | fsync sidecar XMLs before replace; document crash window | V1!I.xml |
+| T5 | x | write OTBM to `*.tmp`, fsync, atomic replace; keep `~` as fallback | V1!V2!I.save |
+| T6 | x | fsync sidecar XMLs before replace; document crash window | V1!I.xml |
 | T7 | . | gzip level setting: measure level 1/3/6 time vs size, pick default | V11!I.io-save |
 | T8 | . | log per-stage ms for tiles/houses/zones/waypoints | V8!I.io-save |
 | T9 | . | durable result surface: do not lose summary to FPS field | V8 |
 | T10 | . | round-trip determinism test in `tests/` (save→load→save, compare) | V5!C7 |
-| T11 | . | cancel/fail integration test: kill mid-write, assert restore | V1!V2!V10 |
-| T12 | . | backup retention when `ALWAYS_MAKE_BACKUP=true` (N newest) | I.backup |
+| T11 | x | cancel/fail integration test: kill mid-write, assert restore | V1!V2!V10 |
+| T12 | x | backup retention when `ALWAYS_MAKE_BACKUP=true` (N newest) | I.backup |
 | T13 | . | measure peak working set for two-DOM spawn writer, set budget | V9 |
 | T14 | . | load: decompress progress by bytes, not one step | V3!V7 |
 
