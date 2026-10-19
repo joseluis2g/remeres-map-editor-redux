@@ -661,7 +661,7 @@ alcances en el mismo PR.
 
 | Campo | Decisión |
 |---|---|
-| **Formato** | Binario versionado, little-endian. Header: magic `RMESESS\0`, `uint16 version=1`, `uint16 header_size`, `uint32 flags`, `uint64 created_unix`, `uint64 base_identity_hash`, metadata del mapa (path UTF-8, OTBM/client/OTB versions, width/height), `uint64 step_count` (o footer). Steps: `step_index`, `action_count`, `timestamp`, `label`, `change_count`, y por change: `change_type`, posición, `pre_state_hash`, `payload_len`, payload. Footer: `step_count`, `crc32`, magic final. Compresión gzip reutilizando `gzip_stream`/helpers existentes. |
+| **Formato** | Binario versionado, little-endian. Header: magic `RMESESS\0`, `uint16 version=1`, `uint16 header_size`, `uint32 flags`, `uint64 created_unix`, `uint64 identity_hash`, metadata del mapa (path UTF-8, OTBM/client/OTB versions, width/height), CRC. Steps: `step_index`, `action_type`, `timestamp`, `label`, `change_count`, changes (`change_type`, posición, house/town/waypoint data), `uint64 pre_state_hash` **por step** (hash agregado de los tiles viejos del step, no por change), `blob_uncompressed_size`, `compression`, `blob_len`, blob mini-OTBM con los tiles nuevos. Footer: `step_count`, `total_changes`, `bytes`, `crc32`, magic final. Compresión zlib (`compress2`/`uncompress`). |
 | **Carpeta** | `FileSystem::GetLocalDataDirectory() + "sessions" + separator` (datos de usuario, no junto al mapa). El usuario puede cambiarla en Preferencias en una fase posterior. |
 | **Extensión** | `.rmsession` |
 | **Compatibilidad** | `version=1`; rechazar versiones futuras con mensaje claro. Cambios desconocidos = abortar. El replay exige que la identidad del mapa coincida (path, versiones OTBM/client/OTB, dimensiones, hash base). |
@@ -866,3 +866,20 @@ para que no se mergeen. El replay se deshabilita en live/busy.
 > El PR 2 no se mezcla con el PR 1. Ambos viven en ramas separadas; el PR 2
 > sale de `feature/ui-action-history` una vez que el PR 1 está verificado
 > localmente.
+
+### D.9 Estado de implementación local (19/10/2026)
+
+- Compila y linkea limpio en `build-vs2022` (`rme.exe`, EXIT 0).
+- La ventana `Session Recorder` abre, muestra `SESSION`/`RECORDED STEPS`,
+  crea el archivo `.rmsession` al pulsar Record, lo finaliza con Stop y
+  habilita Play.
+- **Pendiente de QA manual end-to-end:** registrar una acción de mapa y
+  reproducirla. El harness de mouse no logró dibujar sobre el mapa con la
+  ventana del recorder abierta (la ventana está centrada y las coordenadas
+  del click no llegaron al canvas); no se pudo confirmar la grabación de un
+  step real.
+- **Observación:** en una interacción con el mapa mientras el recorder estaba
+  abierto, el proceso desapareció sin stack/log. No se reprodujo de forma
+  determinista. Investigar antes de mergear.
+- El formato implementado usa un `pre_state_hash` **por step** (agregado de
+  tiles viejos), no por change; el Anexo A.3 ya refleja esa decisión.
