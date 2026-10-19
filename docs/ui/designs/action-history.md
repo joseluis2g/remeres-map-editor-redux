@@ -307,21 +307,24 @@ queda vacía; el label sigue visible.
 | Undo | `Undo` | `ICON_UNDO` | `Ctrl+Z` | `current > 0` y no `Busy` | no | N/A: navega el historial existente |
 | Redo | `Redo` | `ICON_REDO` | `Ctrl+Y`, `Ctrl+Shift+Z` | `current < size` y no `Busy` | no | N/A: navega el historial existente |
 | Jump to Current | `Jump to Current` | `ICON_LOCATION_ARROW` | — | `size > 0` | no | N/A: solo vista (limpia filtro y hace scroll) |
-| Clear History | `Clear History` | `ICON_TRASH` | — | `size > 0`, no `Live`, no `Busy` | sí, con conteo | No: borra el historial, no el mapa |
+| Clear History | `Clear History` | `ICON_TRASH` | — | `size > 0`, no `Live`, no `Busy` | sí, con conteo y aviso de revert | Sí: primero hace undo de todos los pasos retenidos (`jumpTo(0)`) y después limpia; el clear en sí no se puede deshacer y no recupera pasos ya dropeados por el límite |
 | Jump to step (fila) | — | — | click, doble click, `Enter` | fila válida, no `Live`, no `Busy` | no | N/A: `N` undo/redo; se puede volver con el jump inverso |
 | Jump to step (contexto) | `Jump to This Step` | — | — | fila válida, no `Live`, no `Busy` | no | N/A |
 | Undo (contexto) | `Undo` | `ICON_UNDO` | — | `current > 0`, no `Busy` | no | N/A |
 | Redo (contexto) | `Redo` | `ICON_REDO` | — | `current < size`, no `Busy` | no | N/A |
-| Clear (contexto) | `Clear History...` | `ICON_TRASH` | — | `size > 0`, no `Live`, no `Busy` | sí | No |
+| Clear (contexto) | `Clear History...` | `ICON_TRASH` | — | `size > 0`, no `Live`, no `Busy` | sí, con conteo y aviso de revert | Sí: revierte los pasos retenidos y después limpia; el clear no es undoable |
 | Record/Stop | — | — | — | Fase 2 | — | — |
 
 - `Undo`/`Redo` llaman a `GUI::DoUndo()`/`GUI::DoRedo()` para conservar
   status, minimapa, paletas de zonas/houses y menubar.
 - `Jump to step` llama a `EditorManager::DoJumpToHistory(target)`, que hace
   `N` undo o `N` redo en una sola operación y actualiza la UI una vez.
-- `Clear History` llama a `EditorManager::ClearHistory()`; el mapa no cambia.
-  El mensaje de confirmación incluye el conteo y aclara que no se puede
-  deshacer el borrado del historial.
+- `Clear History` llama a `EditorManager::ClearHistory()`: primero revierte
+  todos los pasos retenidos con `jumpTo(0)` y recién después limpia la cola.
+  El mapa vuelve al inicio de lo retenido; el clear en sí no se puede deshacer
+  y no recupera los pasos que ya fueron dropeados por `UNDO_SIZE`/
+  `UNDO_MEM_SIZE`. El mensaje de confirmación incluye el conteo, el aviso de
+  revert y, si hubo trim, cuántos pasos viejos no se pueden recuperar.
 - Ninguna acción del panel crea un `Action` nuevo. `WD-D01` se cumple porque
   no hay escrituras directas al mapa: todo pasa por el `ActionQueue`.
 - El menú contextual replica las acciones de los botones (`WD-I03`); no tiene
@@ -423,7 +426,7 @@ API existente (`WD-C07`).
 | Undo | `ActionQueue.current` | `current--`, mapa vía `BatchAction::undo()` | `DoUndo()`; el inverso es Redo | Sí (cola existente) |
 | Redo | `ActionQueue.current` | `current++`, mapa vía `BatchAction::redo()` | `DoRedo()`; el inverso es Undo | Sí |
 | Jump | `current` + target | `current = target`, mapa vía N `undo/redo` | `jumpTo()`; el inverso es jump al índice anterior | Sí |
-| Clear History | `ActionQueue` | `actions.clear()`, `current=0`, contadores/memoria a 0 | `ClearHistory()`; **no** undoable (no cambia el mapa) | Sí |
+| Clear History | `ActionQueue` | `jumpTo(0)` (revierte el mapa) + `actions.clear()`, `current=0`, contadores/memoria a 0 | `ClearHistory()`; revierte y después limpia, así que **ni el revert ni el clear** son undoables | Sí |
 | Filtro/search | snapshot cacheado | UI only | No aplica | Sí |
 
 **Modelo (`ActionQueue`):**
@@ -490,8 +493,10 @@ std::function<void()> onHistoryChange;
 
 - Jump no crea una acción; es navegación. El usuario puede volver con el jump
   inverso o con Undo/Redo.
-- Clear History es la única operación no undoable del módulo, y **no toca el
-  mapa**. Se documenta como excepción explícita y se confirma con conteo.
+- Clear History revierte los pasos retenidos (`jumpTo(0)`) y después limpia
+  la cola. Es una operación **no undoable** porque el clear borra la evidencia
+  para deshacer; se documenta como excepción explícita y se confirma con
+  conteo + aviso de revert + aviso de trim.
 - `WD-D01` se cumple: no hay una segunda vía de mutación del mapa.
 
 ---
@@ -502,6 +507,7 @@ std::function<void()> onHistoryChange;
 |---|---|---|---|
 | Jump de cientos de pasos bloquea la UI | media | alto | `jumpTo` hace una sola notificación; `wxBusyCursor` + status; documentar que es síncrono. Si aparece en QA, chunked jump en Fase 2 |
 | Jump en live difunde N undo/redo a los peers | baja | alto | `jumpTo` rechaza `IsLive()`; el panel deshabilita click/Enter/Clear y explica por qué |
+| Clear History revierte el mapa y el usuario no puede deshacerlo | media | alto | Confirmación con conteo + aviso “revierte al inicio de lo retenido” + aviso de pasos dropeados; el botón se deshabilita en live/busy |
 | `ActionQueue` cambia mientras el panel pinta | baja | alto | Todo en UI thread; snapshot por valor; no se guardan punteros a `actions` |
 | Pestaña cerrada deja un `Editor*` colgando | baja | alto | El panel no guarda `Editor*`; `alive_` + chequeo de queue actual + `MapTabbook::onEditorChanged` |
 | El historial se recorta y la selección apunta a otra fila | media | medio | `SelectById(current+1)`; `CurrentHidden` + Jump to Current limpia filtro |
@@ -523,7 +529,7 @@ std::function<void()> onHistoryChange;
 | 3 | Pane 360×540 default, 300×380 mínimo, 5/5/4/5 gaps, fila 36, header 24 | `WD-L01`, `WD-L02`, `WD-L03`, `WD-L04`, `WD-L06` | Constructor + `wxAuiPaneInfo` + `SetRowHeight` |
 | 4 | La tabla es virtualizada y la fila actual queda marcada (`Now` + selección) | `WD-C02`, `WD-U06` | `NanoVGTableCtrl` + `SelectById` + QA |
 | 5 | Click/Enter/doble click saltan con N undo/redo; no crean acciones | `WD-D01`, `WD-U04` | `jumpTo` + QA |
-| 6 | Undo/Redo/Jump/Clear reflejan `canUndo`/`canRedo`/live/busy | `WD-U04`, `WD-U05` | `UpdateButtons` + QA |
+| 6 | Undo/Redo/Jump/Clear reflejan `canUndo`/`canRedo`/live/busy; Clear revierte los pasos retenidos antes de limpiar | `WD-U04`, `WD-U05`, `WD-U02` | `UpdateButtons` + `ClearHistory` + QA |
 | 7 | `NoMap`/`Empty`/`Ready`/`AtStart`/`AtEnd`/`Filtered`/`Live`/`Busy` tienen textos distintos | `WD-U03`, `WD-U07`, `WD-U08` | `RefreshStatus` + QA |
 | 8 | Trim por `UNDO_SIZE`/`UNDO_MEM_SIZE` y redo descartado son visibles | `WD-U07` | `dropped_front`/`dropped_redo` + QA |
 | 9 | Atajos `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`, `Esc`, `Enter` respetan el foco | `WD-I01`, `WD-I02` | `OnCharHook` + QA |
@@ -561,8 +567,9 @@ std::function<void()> onHistoryChange;
 | Current hidden | Filtrar una categoría sin la fila actual | `Current step C is hidden...`; Jump to Current limpia y selecciona |
 | Trim | `UNDO_SIZE=5`, agregar 10 | `5` filas retenidas; `5 older actions dropped...`; jump funciona |
 | Redo discard | Undo 3, dibujar 1 | `3 redo actions discarded.`; historial nuevo consistente |
-| Clear cancel | Clear → No | Historial intacto |
-| Clear confirm | Clear → Yes | Historial vacío; mapa intacto; Undo/Redo disabled |
+| Clear cancel | Clear → No | Historial intacto; mapa intacto |
+| Clear confirm | Clear → Yes | Historial vacío; mapa revertido al inicio de lo retenido; Undo/Redo disabled; status avisa si hubo trim |
+| Clear con trim | `UNDO_SIZE=1`, agregar 3, Clear → Yes | Revierte el único paso retenido; avisa que los otros 2 no se pueden recuperar |
 | Live | Iniciar live, abrir historial | `Live session...`; jump/clear disabled; Undo/Redo de un paso funciona |
 | Busy | Iniciar selección larga | `Busy...`; acciones de mapa disabled; al terminar se rehabilita |
 | Undo after jump | Jump y luego `Ctrl+Z` | El mapa vuelve al estado anterior del jump |
@@ -722,8 +729,10 @@ restaura por `id`.
    en live/busy.
 3. **La fila `Session start` es sintética.** Solo aparece si `size > 0`; es la
    forma de saltar a `current = 0` sin un botón extra.
-4. **`Clear History` no toca el mapa.** Borra la pila de undo; el mapa queda
-   como está. Se confirma y se avisa que no es undoable.
+4. **`Clear History` revierte y después limpia.** Hace `jumpTo(0)` para
+   devolver el mapa al inicio de lo retenido y recién entonces borra la pila.
+   Ni el revert ni el clear son undoables; se confirman con conteo, aviso de
+   revert y aviso de pasos dropeados por el límite.
 5. **El panel no guarda `Editor*`.** Consulta el editor activo y usa un flag
    `alive_` para invalidar callbacks viejos. Es la defensa contra el cierre de
    pestaña.
