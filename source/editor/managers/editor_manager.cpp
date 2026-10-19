@@ -208,11 +208,11 @@ bool EditorManager::SaveCurrentMap(FileName fileName, bool showdialog) {
 				std::error_code size_ec;
 				const auto file_size = std::filesystem::file_size(std::filesystem::path(editor->map.getFilename()), size_ec);
 				if (size_ec) {
-					g_status.SetStatusText("Map saved successfully.");
+					g_status.SetResultText("Map saved successfully.");
 					spdlog::info("Map saved: {} in {:.1f} s", editor->map.getName(), save_seconds);
 				} else {
 					const double megabytes = static_cast<double>(file_size) / (1024.0 * 1024.0);
-					g_status.SetStatusText(std::format("Map saved: {} ({:.1f} MB) in {:.1f} s.", editor->map.getName(), megabytes, save_seconds));
+					g_status.SetResultText(std::format("Map saved: {} ({:.1f} MB) in {:.1f} s.", editor->map.getName(), megabytes, save_seconds));
 					spdlog::info("Map saved: {} ({:.1f} MB) in {:.1f} s", editor->map.getName(), megabytes, save_seconds);
 				}
 			}
@@ -437,16 +437,16 @@ bool EditorManager::LoadMap(const FileName& fileName, const MapLoadOptions& load
 	const uint64_t loaded_tiles = mapTab->GetMap()->getTileCount();
 	const double load_seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - load_started).count();
 	if (loaded_tiles > 0) {
-		g_status.SetStatusText(std::format("Map loaded: {} ({} tiles) in {:.1f} s.", nstr(fileName.GetFullName()), loaded_tiles, load_seconds));
+		g_status.SetResultText(std::format("Map loaded: {} ({} tiles) in {:.1f} s.", nstr(fileName.GetFullName()), loaded_tiles, load_seconds));
 		spdlog::info("Map loaded: {} ({} tiles) in {:.1f} s", nstr(fileName.GetFullName()), loaded_tiles, load_seconds);
 	} else {
 		std::error_code size_ec;
 		const auto bytes = std::filesystem::file_size(std::filesystem::path(fileName.GetFullPath().utf8_string()), size_ec);
 		if (size_ec) {
-			g_status.SetStatusText("Map loaded successfully.");
+			g_status.SetResultText("Map loaded successfully.");
 		} else {
 			const double megabytes = static_cast<double>(bytes) / (1024.0 * 1024.0);
-			g_status.SetStatusText(std::format("Map loaded: {} ({:.1f} MB) in {:.1f} s.", nstr(fileName.GetFullName()), megabytes, load_seconds));
+			g_status.SetResultText(std::format("Map loaded: {} ({:.1f} MB) in {:.1f} s.", nstr(fileName.GetFullName()), megabytes, load_seconds));
 			spdlog::info("Map loaded: {} ({:.1f} MB) in {:.1f} s", nstr(fileName.GetFullName()), megabytes, load_seconds);
 		}
 	}
