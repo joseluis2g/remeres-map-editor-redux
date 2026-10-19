@@ -23,6 +23,7 @@
 #include "ui/about_window.h"
 #include "ui/main_menubar.h"
 #include "app/updater.h"
+#include "ui/action_history/action_history_panel.h"
 #include "ui/tile_properties/tile_properties_panel.h"
 #include <wx/stattext.h>
 #include <wx/slider.h>
@@ -76,6 +77,22 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 
 	g_gui.tile_properties_panel = newd TilePropertiesPanel(this);
 	g_gui.aui_manager->AddPane(g_gui.tile_properties_panel, wxAuiPaneInfo().Name("TileProperties").Caption("Tile Properties").Right().Layer(1).Position(1).CloseButton(true).MaximizeButton(true).Hide());
+
+	g_gui.action_history_panel = newd ActionHistoryPanel(this);
+	g_gui.aui_manager->AddPane(g_gui.action_history_panel,
+		wxAuiPaneInfo()
+			.Name("ActionHistory")
+			.Caption("Action History")
+			.Right()
+			.Layer(1)
+			.Position(2)
+			.CloseButton(true)
+			.MaximizeButton(true)
+			.MinimizeButton(false)
+			.Floatable(true)
+			.BestSize(FromDIP(wxSize(360, 540)))
+			.MinSize(FromDIP(wxSize(300, 380)))
+			.Hide());
 
 	// Create Script Manager panel (dockable)
 	LuaScriptsWindow* scriptsWindow = newd LuaScriptsWindow(this);
@@ -336,6 +353,9 @@ void MainFrame::OnExit(wxCloseEvent& event) {
 		}
 	}
 	g_layout.SavePerspective();
+	if (g_gui.action_history_panel) {
+		g_gui.action_history_panel->Detach();
+	}
 	g_palettes.DestroyPalettes();
 	g_minimap.Destroy();
 	g_search.DestroySearchWindow();

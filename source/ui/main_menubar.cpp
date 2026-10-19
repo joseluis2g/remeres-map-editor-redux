@@ -21,6 +21,7 @@
 #include "ui/dialog_util.h"
 #include "ui/gui.h"
 #include "ui/tool_options_window.h"
+#include "ui/action_history/action_history_panel.h"
 #include "ui/tile_properties/tile_properties_panel.h"
 
 #include "map/map_statistics.h"
@@ -544,6 +545,17 @@ void MainMenuBar::OnTilePropertiesWindow(wxCommandEvent& event) {
 		} else {
 			info.Show();
 		}
+		g_gui.aui_manager->Update();
+	}
+}
+
+void MainMenuBar::OnActionHistoryWindow(wxCommandEvent& event) {
+	if (!g_gui.action_history_panel || !g_gui.aui_manager) {
+		return;
+	}
+	wxAuiPaneInfo& info = g_gui.aui_manager->GetPane(g_gui.action_history_panel);
+	if (info.IsOk()) {
+		info.Show(!info.IsShown());
 		g_gui.aui_manager->Update();
 	}
 }

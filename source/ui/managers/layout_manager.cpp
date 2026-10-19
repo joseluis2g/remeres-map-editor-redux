@@ -6,6 +6,7 @@
 #include "ui/managers/layout_manager.h"
 #include "app/managers/version_manager.h"
 #include "ui/gui.h"
+#include "ui/action_history/action_history_panel.h"
 #include "app/application.h"
 #include "palette/palette_window.h"
 #include "palette/house/house_palette.h"
@@ -156,6 +157,31 @@ void LayoutManager::LoadPerspective() {
 		}
 	}
 
+	if (g_gui.action_history_panel) {
+		wxAuiPaneInfo& info = g_gui.aui_manager->GetPane(g_gui.action_history_panel);
+		const wxString layout = wxstr(g_settings.getString(Config::ACTION_HISTORY_LAYOUT));
+		if (!layout.empty()) {
+			g_gui.aui_manager->LoadPaneInfo(layout, info);
+		}
+
+		info.Show(g_settings.getInteger(Config::ACTION_HISTORY_VISIBLE) != 0);
+
+		if (info.IsFloatable()) {
+			bool offscreen = true;
+			for (uint32_t index = 0; index < wxDisplay::GetCount(); ++index) {
+				wxDisplay display(index);
+				wxRect rect = display.GetClientArea();
+				if (rect.Contains(info.floating_pos)) {
+					offscreen = false;
+					break;
+				}
+			}
+			if (offscreen) {
+				info.Dock();
+			}
+		}
+	}
+
 	if (g_settings.getInteger(Config::INGAME_PREVIEW_VISIBLE)) {
 		g_preview.Create();
 		if (g_preview.GetWindow()) {
@@ -194,6 +220,13 @@ void LayoutManager::SavePerspective() {
 	if (g_gui.tool_options) {
 		wxString s = g_gui.aui_manager->SavePaneInfo(g_gui.aui_manager->GetPane(g_gui.tool_options));
 		g_settings.setString(Config::TOOL_OPTIONS_LAYOUT, nstr(s));
+	}
+
+	if (g_gui.action_history_panel) {
+		g_gui.action_history_panel->SaveSettings();
+		g_settings.setInteger(Config::ACTION_HISTORY_VISIBLE, g_gui.aui_manager->GetPane(g_gui.action_history_panel).IsShown() ? 1 : 0);
+		wxString s = g_gui.aui_manager->SavePaneInfo(g_gui.aui_manager->GetPane(g_gui.action_history_panel));
+		g_settings.setString(Config::ACTION_HISTORY_LAYOUT, nstr(s));
 	}
 
 	g_settings.setInteger(Config::INGAME_PREVIEW_VISIBLE, g_preview.IsVisible() ? 1 : 0);

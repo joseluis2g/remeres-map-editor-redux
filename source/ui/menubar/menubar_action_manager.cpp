@@ -137,6 +137,7 @@ void MenuBarActionManager::RegisterActions(MainMenuBar* mb, std::unordered_map<s
 	MAKE_ACTION_ICON(WIN_TOOL_OPTIONS, wxITEM_NORMAL, ICON_SLIDERS, OnToolOptionsWindow);
 	MAKE_ACTION_ICON(WIN_INGAME_PREVIEW, wxITEM_NORMAL, ICON_GAMEPAD, OnIngamePreviewWindow);
 	MAKE_ACTION_ICON(WIN_TILE_PROPERTIES, wxITEM_NORMAL, ICON_LIST, OnTilePropertiesWindow);
+	MAKE_ACTION_ICON(WIN_ACTION_HISTORY, wxITEM_NORMAL, ICON_HISTORY, OnActionHistoryWindow);
 	MAKE_ACTION_ICON(NEW_PALETTE, wxITEM_NORMAL, ICON_PLUS, OnNewPalette);
 	MAKE_ACTION_ICON(SHOW_PALETTE, wxITEM_NORMAL, ICON_PALETTE, OnShowPalette);
 	MAKE_ACTION_ICON(SELECT_HOUSE, wxITEM_NORMAL, ICON_HOUSE, OnSelectHousePalette);
@@ -281,6 +282,7 @@ void MenuBarActionManager::UpdateState(MainMenuBar* mb) {
 	mb->EnableItem(WIN_TOOL_OPTIONS, loaded);
 	mb->EnableItem(WIN_INGAME_PREVIEW, loaded);
 	mb->EnableItem(WIN_TILE_PROPERTIES, loaded);
+	mb->EnableItem(WIN_ACTION_HISTORY, has_map);
 	mb->EnableItem(NEW_PALETTE, loaded);
 	mb->EnableItem(SHOW_PALETTE, loaded);
 	mb->EnableItem(SELECT_HOUSE, loaded);
