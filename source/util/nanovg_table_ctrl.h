@@ -67,6 +67,8 @@ public:
 	[[nodiscard]] size_t GetRowCount() const { return rows_.size(); }
 	[[nodiscard]] const TableRow* GetRow(size_t index) const;
 	[[nodiscard]] const TableRow* GetSelectedRow() const;
+	[[nodiscard]] int GetHeaderHeight() const { return HeaderHeight(); }
+	[[nodiscard]] int GetRowAtY(int y) const { return HitTestRow(y); }
 
 	// Selection
 	void SetSelection(int index, bool notify = true);

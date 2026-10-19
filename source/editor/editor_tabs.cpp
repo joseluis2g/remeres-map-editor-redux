@@ -20,6 +20,7 @@
 #include "editor/editor_tabs.h"
 #include "editor/editor.h"
 #include "live/live_tab.h"
+#include "ui/map_tab.h"
 
 EditorTab::EditorTab() {
 	;
@@ -117,6 +118,10 @@ void MapTabbook::OnNotebookPageChanged(wxAuiNotebookEvent& evt) {
 		g_gui.UpdateMenus();
 	}
 
+	if (onEditorChanged) {
+		onEditorChanged(newMapTab ? newMapTab->GetEditor() : nullptr);
+	}
+
 	if (oldMapTab) {
 		oldMapTab->VisibilityCheck();
 	}
@@ -135,6 +140,11 @@ void MapTabbook::AddTab(EditorTab* tab, bool select) {
 	tab->GetWindow()->Reparent(notebook);
 	notebook->AddPage(tab->GetWindow(), tab->GetTitle(), select);
 	conv[tab->GetWindow()] = tab;
+
+	if (select && onEditorChanged) {
+		auto* mapTab = dynamic_cast<MapTab*>(tab);
+		onEditorChanged(mapTab ? mapTab->GetEditor() : nullptr);
+	}
 }
 
 void MapTabbook::SetFocusedTab(int idx) {
@@ -181,6 +191,11 @@ void MapTabbook::SetTabLabel(int idx, wxString label) {
 void MapTabbook::DeleteTab(int idx) {
 	if (notebook) {
 		notebook->DeletePage(idx);
+
+		if (onEditorChanged) {
+			auto* mapTab = dynamic_cast<MapTab*>(GetCurrentTab());
+			onEditorChanged(mapTab ? mapTab->GetEditor() : nullptr);
+		}
 	}
 }
 

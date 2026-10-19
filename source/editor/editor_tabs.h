@@ -20,6 +20,9 @@
 
 #include "ui/gui_ids.h"
 
+#include <functional>
+
+class Editor;
 class EditorTab;
 
 class MapTabbook : public wxPanel {
@@ -45,6 +48,9 @@ public:
 	void OnNotebookPageClose(wxAuiNotebookEvent& evt);
 	void OnNotebookPageChanged(wxAuiNotebookEvent& evt);
 	void OnSwitchEditorMode(EditorMode mode);
+
+	// Observer for editor-global panels (action history, etc.).
+	std::function<void(Editor*)> onEditorChanged;
 
 protected:
 	EditorTab* GetInternalTab(int idx);
