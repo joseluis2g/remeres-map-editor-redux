@@ -19,6 +19,7 @@
 
 #include <format>
 #include <vector>
+#include <algorithm>
 #include <filesystem>
 #include <optional>
 #include <spdlog/spdlog.h>
@@ -56,6 +57,7 @@
 #include <numeric>
 #include <unordered_map>
 #include <chrono>
+#include <limits>
 
 namespace {
 // Progress stages for saving. The progress bar closes itself when it reaches
@@ -218,7 +220,32 @@ bool IOMapOTBM::loadMapFromDisk(Map& map, const FileName& filename) {
 		g_gui.SetLoadDone(0, "Decompressing map...");
 	}
 
-	const auto buffer = is_gzip ? Compression::decompressGzipFile(path) : Compression::readRawFile(path);
+	// Decompression owns the first 5% of the load. Report when the displayed
+	// percentage changes: on a fast machine the whole inflate can take less
+	// than 100 ms, so a time throttle would collapse every step into the final
+	// 5% and the dialog would look still.
+	constexpr int32_t kDecompressStagePercent = 5;
+	auto report_decompress = [last_percent = -1](size_t done, size_t total) mutable {
+		const double done_mb = static_cast<double>(done) / (1024.0 * 1024.0);
+		if (total == 0) {
+			if (last_percent < 0) {
+				last_percent = 0;
+				g_gui.SetLoadText(wxstr(std::format("Decompressing map ({:.1f} MB)...", done_mb)));
+			}
+			return;
+		}
+		const int32_t percent = static_cast<int32_t>(std::min<size_t>(done, total) * kDecompressStagePercent / total);
+		if (percent == last_percent && done < total) {
+			return;
+		}
+		last_percent = percent;
+		const double total_mb = static_cast<double>(total) / (1024.0 * 1024.0);
+		g_gui.SetLoadDone(percent, wxstr(std::format("Decompressing map ({:.1f} / {:.1f} MB)...", done_mb, total_mb)));
+	};
+
+	const auto buffer = is_gzip
+		? Compression::decompressGzipFile(path, std::numeric_limits<size_t>::max(), report_decompress)
+		: Compression::readRawFile(path);
 	if (!buffer) {
 		spdlog::error("Couldn't read{} map file: {}", is_gzip ? " compressed" : "", filename.GetFullPath().ToStdString());
 		return false;
