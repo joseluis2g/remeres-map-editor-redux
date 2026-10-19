@@ -1,15 +1,17 @@
 # UI Design Spec — Action History & Session Recorder
 
-> **Estado: `draft`.** Este documento es la fase `DESIGN`. No se escribe código
-> de producción hasta que el spec esté aprobado (`WD-P03`). La grabación de
-> sesiones queda fuera del primer PR y se diseña en el Anexo A.
+> **Estado: `approved`.** El usuario aprobó el spec y, además, la opción **B**
+> de grabación en dos PRs, con pruebas locales antes de publicar. La Fase 1
+> (historial + jump) y la Fase 2 B (recorder) están especificadas; la Fase 2
+> agrega el Anexo D para que el `SessionRecorderWindow` tenga diseño completo
+> antes de codificarse (`WD-P03`).
 
 | Campo | Valor |
 |---|---|
 | **Módulo** | Action History & Session Recorder |
 | **Slug** | `action-history` |
-| **Estado** | `draft` |
-| **Modo** | `DESIGN` |
+| **Estado** | `approved` (Fase 1) — Fase 2 B aprobada en Anexo D |
+| **Modo** | `DESIGN` → `IMPLEMENT` |
 | **Patrón** | `C` (paleta/panel dockable; variante de panel AUI dedicado) |
 | **Rama** | `feature/ui-action-history` |
 | **Worktree** | `.local/share/opencode/worktree/8a936a/design/action-history` |
@@ -616,9 +618,10 @@ puede mergearse en el mismo PR que el playbook o después de un PR previo.
 - [x] Plan de QA.
 - [x] Plan de implementación.
 
-**Estado:** `draft` — pendiente de aprobación.
-**Aprobado por:** pendiente — `____/__/____`
-**Notas:** la grabación de sesión no forma parte de este PR. Ver Anexo A.
+**Estado:** `approved`.
+**Aprobado por:** usuario — `19/10/2026` (Fase 1 + opción B en dos PRs, local primero).
+**Notas:** la Fase 2 B se especifica en el Anexo D y se implementa en una rama/PR
+separado (`feature/ui-action-history-recorder`). No se mezcla con la Fase 1.
 
 ---
 
@@ -637,13 +640,15 @@ puede mergearse en el mismo PR que el playbook o después de un PR previo.
 
 ### A.2 Recomendación
 
-**Recomendado: B, en un PR separado de Fase 2.** Es la única opción que
+**Aprobado: B, en un PR separado de Fase 2.** Es la única opción que
 reproduce las ediciones con un peso proporcional a lo editado. A no puede
 reproducir; C es un snapshot de mapa, no una sesión incremental, y duplica la
-infraestructura de guardado/backup.
+infraestructura de guardado/backup. El usuario aprobó B en dos PRs con pruebas
+locales antes de publicar (Anexo D).
 
-**Fase 1 (este PR):** historial + jump + clear + filtros + persistencia. Sin
-grabación. No mezclar ambos alcances.
+**Fase 1 (PR 1):** historial + jump + clear + filtros + persistencia. Sin
+grabación. **Fase 2 (PR 2):** recorder B según Anexo D. No mezclar ambos
+alcances en el mismo PR.
 
 ### A.3 Definición de B (Fase 2)
 
@@ -725,3 +730,130 @@ restaura por `id`.
 6. **El panel es un pane AUI, no una página de palette.** Evita duplicación y
    no roba el brush activo.
 7. **La grabación es Fase 2.** No se implementa `Record/Stop` en este PR.
+
+---
+
+## Anexo D — SessionRecorderWindow (Fase 2 B, aprobado)
+
+> Diseño completo del recorder para el PR 2. No se implementa junto con la
+> Fase 1. Patrón **B** (ventana modeless con tarjetas), como aprobó el usuario.
+
+### D.1 Objetivo y no-objetivos
+
+- **Objetivo:** grabar la sesión de edición a `.rmsession`, listar los pasos
+  grabados y reproducirlos sobre el mismo mapa base, de forma undoable.
+- **No-objetivos:** editar el archivo a mano, reproducir en vivo, reproducir
+  sobre un mapa distinto, grabar cámara/selección por paso (se guardan como
+  metadata de sesión, no como replay de cámara).
+
+### D.2 Anatomía
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ Session Recorder                                          [×]    │
+├──────────────────────────────────────────────────────────────────┤
+│ ┌──────────────────────────────────────────────────────────────┐ │
+│ │ SESSION                                                      │ │
+│ │ File: [C:\...\sessions\map-20261019.rmsession] [Browse...]  │ │
+│ │ [● Record] [▶ Play] [⏸ Pause] [■ Stop]                      │ │
+│ │ State: Idle. No file loaded.                                │ │
+│ │ [████████████░░░░░░░░░░░░░░]  Step 42 / 100                  │ │
+│ └──────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────┐ │
+│ │ RECORDED STEPS                                               │ │
+│ │ ┌──────────────────────────────────────────────────────────┐ │ │
+│ │ │ Step  Type      Label             Time    Chg   Size     │ │ │
+│ │ │ 1     Draw      Draw              14:32   14    1.2 KB   │ │ │
+│ │ │ ...                                                      │ │ │
+│ │ └──────────────────────────────────────────────────────────┘ │ │
+│ └──────────────────────────────────────────────────────────────┘ │
+│                                            [Close]               │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+### D.3 Árbol de widgets y medidas
+
+| # | Widget | Clase | Parent | Sizer | Proportion | Border | Notas |
+|---|---|---|---|---|---|---|---|
+| 1 | Ventana | `wxDialog` modeless | `MapWindow` | `wxBoxSizer(VERTICAL)` | — | — | 760×560 DIP, mínimo 600×420, `Surface` |
+| 2 | Card SESSION | `CardPanel` | 1 | `wxBoxSizer(VERTICAL)` | 0 | `wxEXPAND\|wxALL, 4` | Header 40; contenido `Grid(2)=8` |
+| 3 | File row | `wxBoxSizer(HORIZONTAL)` | 2 | — | 0 | `wxEXPAND` | label 9 pt + `wxTextCtrl` read-only + `Browse...` |
+| 4 | Transport | `wxGridSizer(2,2,6,6)` | 2 | — | 0 | `wxEXPAND\|wxTOP, 8` | Record/Play/Pause/Stop, botones 32 px |
+| 5 | State | `wxStaticText` | 2 | — | 0 | `wxEXPAND\|wxTOP, 8` | `TextSubtle`, 9 pt |
+| 6 | Progress | `wxGauge` | 2 | — | 0 | `wxEXPAND\|wxTOP, 8` | alto 12 DIP, rango 0..steps |
+| 7 | Card STEPS | `CardPanel` | 1 | `wxBoxSizer(VERTICAL)` | 1 | `wxEXPAND\|wxLEFT\|wxRIGHT\|wxBOTTOM, 4` | Header 40 |
+| 8 | Steps table | `NanoVGTableCtrl` | 7 | — | 1 | `wxEXPAND\|wxALL, 8` | fila 34, header 24 |
+| 9 | Footer | `wxBoxSizer(HORIZONTAL)` | 1 | — | 0 | `wxEXPAND\|wxALL, 8` | `AddStretchSpacer(1)` + Close 32 px |
+
+Columnas de la tabla de pasos: `Step` 40 derecha, `Type` 90 izquierda,
+`Label` 0 flex, `Time` 60 centro, `Changes` 60 derecha, `Size` 70 derecha.
+Todas no sortables (el orden es el de grabación).
+
+### D.4 Estados
+
+| Estado | Disparador | UI | Texto | Botones |
+|---|---|---|---|---|
+| `Idle` | ventana abierta, sin archivo | tabla vacía | `Idle. No file loaded.` | Record enabled; Play/Pause/Stop disabled |
+| `Recording` | Record | tabla crece en vivo | `Recording... N steps, X MB.` | Record = Stop; Play/Pause/Stop disabled |
+| `Recorded` | Stop | tabla con N pasos | `Recorded N steps (X MB). Ready to replay.` | Play enabled; Record enabled (nuevo file) |
+| `Playing` | Play | progreso avanza | `Playing step K of N...` | Pause/Stop enabled; Record disabled |
+| `Paused` | Pause | progreso congelado | `Paused at step K of N.` | Play/Stop enabled |
+| `Error` | fallo de I/O o formato | diálogo + status | `Error: <detalle>.` | Record/Play disabled |
+| `MapMismatch` | hash base distinto | status `Warning` | `Map changed since recording; replay blocked.` | Play disabled |
+| `CapReached` | 256 MB o 1M steps | status `Warning` | `Recording stopped: size cap reached.` | Record enabled |
+
+### D.5 Acciones
+
+| Acción | Label | Icono | Shortcut | Enabled cuando | Confirmación | Undo |
+|---|---|---|---|---|---|---|
+| Browse | `Browse...` | `ICON_FOLDER_OPEN` | `Ctrl+Shift+B` | Idle/Recorded | overwrite si existe | N/A |
+| Record | `Record` | `ICON_RECORD_VINYL` | `Ctrl+R` | Idle/Recorded, no live | no | N/A (no toca el mapa) |
+| Stop record | `Stop` | `ICON_STOP` | `Ctrl+R` | Recording | sí, finalizar | N/A |
+| Play | `Play` | `ICON_PLAY` | `Enter` | Recorded, mapa coincide, no live | sí, si steps > 500 | Sí, un batch por paso |
+| Pause | `Pause` | `ICON_PAUSE` | `Space` | Playing | no | N/A |
+| Stop playback | `Stop` | `ICON_STOP` | `Esc` | Playing/Paused | no | Los pasos aplicados quedan undoables |
+| Close | `Close` | `ICON_XMARK` | `Esc` | siempre | si Recording, confirmar | N/A |
+
+`Play` agrega cada paso con `editor->addBatch(..., 0)`; `stacking_delay = 0`
+para que no se mergeen. El replay se deshabilita en live/busy.
+
+### D.6 Entrada
+
+| Entrada | Acción | Excepción |
+|---|---|---|
+| `Ctrl+R` | Toggle Record/Stop | si el foco está en un text control, no robar |
+| `Enter` | Play | si el foco está en un text control, no robar |
+| `Space` | Pause/Resume | idem |
+| `Esc` | Stop playback / Close | si Recording, pedir confirmación |
+| `Ctrl+Shift+B` | Browse | — |
+
+### D.7 Persistencia y ciclo de vida
+
+| Dato | Dónde | Cuándo | Validación |
+|---|---|---|---|
+| Tamaño | `Config::SESSION_RECORDER_WINDOW_WIDTH/HEIGHT` | `OnClose` si no maximizada | mínimo 600×400 |
+| Última carpeta | `Config::SESSION_LAST_DIRECTORY` | Browse/close | existe |
+| Formato | `Config::SESSION_FORMAT_VERSION` | al grabar | `1` |
+
+- Modeless owned by `MapWindow`: `ShowSessionRecorderDialog()` +
+  `ForgetSessionRecorderDialog()` antes de `Destroy()` (`WD-S06`, `WD-LC02`).
+- `DetachEditor()` en destructor y al cerrar pestaña (`WD-LC01`).
+- El recorder no guarda `Editor*` fuera del ciclo de vida del tab.
+
+### D.8 Plan de implementación (PR 2, rama `feature/ui-action-history-recorder`)
+
+| Orden | Archivo | Cambio | Commit |
+|---|---|---|---|
+| 1 | `source/session/session_format.h/.cpp` | Header/footer, magic, versión, CRC | `feat(session): add rmsession format header` |
+| 2 | `source/session/session_writer.h/.cpp` | Serializer de `BatchAction`/`Action`/`Change` + gzip | `feat(session): serialize recorded batches` |
+| 3 | `source/session/session_reader.h/.cpp` | Parser versionado + validación de identidad/pre-state | `feat(session): read and validate rmsession` |
+| 4 | `source/session/session_replay.h/.cpp` | Reconstrucción de `BatchAction` + `editor->addBatch` | `feat(session): replay recorded sessions` |
+| 5 | `source/editor/action_queue.*` | Hook `onActionRecorded(const BatchAction&)` | `feat(editor): add recording hook` |
+| 6 | `source/ui/action_history/session_recorder_window.h/.cpp` | Ventana B + transporte + tabla | `feat(ui): add Session Recorder window` |
+| 7 | `source/ui/map_window.*`, `source/ui/menubar/*`, `data/menubar.xml` | Ownership, menú `Window → Session Recorder` | `feat(ui): wire Session Recorder` |
+| 8 | `source/app/settings.*`, `source/CMakeLists.txt` | Config y fuentes | `build: register session recorder` |
+| 9 | Build + QA del Anexo D | `ninja-dev` + matriz | `test(session): verify recorder and replay` |
+
+> El PR 2 no se mezcla con el PR 1. Ambos viven en ramas separadas; el PR 2
+> sale de `feature/ui-action-history` una vez que el PR 1 está verificado
+> localmente.
