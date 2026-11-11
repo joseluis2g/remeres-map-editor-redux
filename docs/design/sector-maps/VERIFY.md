@@ -2,9 +2,7 @@
 
 Una fila por métrica, con comando y número. Sin adjetivos.
 
-## P1 — formato y CLI
-
-Máquina: dev workstation, MSVC 19.44, Release, `build-sectorize`.
+## P1 — formato y CLIMáquina: dev workstation, MSVC 19.44, Release, `build-sectorize`.
 Input: `server/data-global/world/world.otbm` (53,471,153 B gzip).
 Comando base:
 
@@ -46,6 +44,21 @@ rme-sectors diff sector-world/world.sectors.json sector-world-merged/world-merge
 Los hashes de página, el global y los sidecars coinciden. La única diferencia
 esperada es el nombre del mapa (`world` vs `world-merged`) y el nombre del
 manifiesto; `diff` no los compara porque no son contenido.
+
+## floor reset (refresh)
+
+| # | métrica | resultado | evidencia |
+|---|---|---|---|
+| R.1 | servidor compila con el reset | **ok** | `cmake --build ... --target crystalserver`, MSVC 19.44 |
+| R.2 | flag OTBM Refresh se lee y se escribe en el live | **ok** | `OTBM_TILEFLAG_REFRESH` / `packTileFlags` bit 5 |
+| R.3 | snapshot de tile base | **ok** | `SectorStore::captureTile` / `restoreTile` |
+| R.4 | ciclo por cilindros 32×32×16 | **ok** | `RefreshManager::process` |
+| R.5 | cursor persistente | **ok** | `world/<map>-refresh.state` |
+| R.6 | runtime con jugador | **no ejecutado** | no se levanta Crystal en esta sesión |
+
+Tiles refreshable en el mundo de referencia: **8** (en el 7.7 original,
+694,625). El operador debe marcarlos con el brush `Refresh`; sin marcas el
+sistema queda inerte.
 
 ## límites conocidos de P1
 

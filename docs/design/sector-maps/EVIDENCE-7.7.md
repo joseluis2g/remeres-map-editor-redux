@@ -112,7 +112,22 @@ Lectura:
 - rango del mundo 7.7: x 31,872..33,408, y 31,488..33,024 (1,536×1,536).
 - cliente: automapa en archivos de 256×256 por piso, `xxxyyyzz.map`.
 
-## 6. qué cambia en nuestro plan
+## 6. floor reset (Refresh)
+
+- flag de tile `Refresh` en el `.sec`: `21-04: Refresh, Content={351}`.
+- `map/`: 694,625 tiles con el flag; `origmap/`: 694,421.
+- `map.dat`: `RefreshedCylinders = 8`; el hilo de decompilación calcula un
+  ciclo de ~4 horas por tile (el orden recorre sectores en x/y).
+- `RefreshSector`, `SectorRefreshable`, `Refreshe Sektor %d/%d/%d ...` y
+  `RefreshMap: Fehler beim Bearbeiten der Datei (%s)` en `bin/game`.
+- `cannot patch ORIGMAP`: el reset trabaja sobre el mapa vivo, nunca sobre la
+  base.
+- el `.sec` sólo guarda IDs; no hay timestamp por item. La "edad" es la
+  posición del cilindro en el ciclo.
+
+Implementación y límites en `REFRESH.md`.
+
+## 7. qué cambia en nuestro plan
 
 1. El bundle es la **base** (`origmap`), inmutable. El servidor nunca escribe
    en `sectors/`; solo lee.

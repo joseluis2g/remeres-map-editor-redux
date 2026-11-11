@@ -94,10 +94,12 @@ existente puede abrir una página suelta porque es un OTBM válido.
    histórica.
 2. `EVIDENCE-7.7.md` — modelo base/live del servidor original, con conteos y
    strings del binario.
-3. `FORMAT.md` — layout, manifiesto, página, protocolo de commit, CLI.
-4. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
-5. `RISKS.md` — registro de riesgos y criterios de abandono.
-6. `VERIFY.md` — evidencia de ejecución.
+3. `REFRESH.md` — floor reset: flag Refresh, cilindros, configuración y
+   límites.
+4. `FORMAT.md` — layout, manifiesto, página, protocolo de commit, CLI.
+5. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
+6. `RISKS.md` — registro de riesgos y criterios de abandono.
+7. `VERIFY.md` — evidencia de ejecución.
 
 ## invariantes
 
