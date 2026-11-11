@@ -14,6 +14,11 @@ Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
 - `map.dat`: `RefreshedCylinders = 8` por minuto.
 - cilindro = 32×32×16; el barrido recorre el mapa en orden y tarda ~4 h en
   dar una vuelta completa.
+- tiempos: 48×48 columnas = 2,304 cilindros; 8/min = 288 min = **4.8 h** por
+  ciclo. El tick de ~1 minuto vive en el código, no en la configuración.
+- la cifra de ~100 h que aparece en la decompilación es el bug del cursor
+  inicial (`RefreshX/RefreshY` en `INT_MAX`), no el ciclo real.
+- Tibia moderna hace 4 floor resets por día (cada 6 h).
 - `bin/game`: `Refreshe Sektor`, `RefreshSector`, `SectorRefreshable`,
   `RefreshMap`.
 - `cannot patch ORIGMAP`: la base no se toca; el reset opera sobre el mapa

@@ -128,8 +128,28 @@ Lectura:
 - el `.sec` sólo guarda IDs; no hay timestamp por item. La "edad" es la
   posición del cilindro en el ciclo.
 
+### tiempos y hardcode
+
+| dato | valor | dónde vive |
+|---|---|---|
+| `RefreshedCylinders` | 8 por minuto | `dat/map.dat` (config) |
+| tick del refresh | ~1 minuto | código (no está en `.tibia` ni `map.dat`) |
+| cilindro | 32×32 tiles × 16 pisos | código |
+| columnas del mundo 7.7 | 48×48 = 2,304 | bounds 996..1043 / 984..1031 |
+| ciclo completo | 2,304 / 8 = 288 min = 4.8 h | cálculo |
+| primer sector tras boot | minutos | cursor `RefreshX/RefreshY` |
+| bug de la decompilación | cursor en `INT_MAX` → ~100 h hasta el primero | hilo OTLand |
+| Tibia moderna | 4 floor resets por día = cada 6 h | TibiaWiki |
+
+Si el barrido fuera por sector 32×32×1 en vez de por columna, los 9,873
+sectores existentes tardarían 9,873 / 8 = 20.6 h; la observación de ~4 h por
+tile confirma que el cilindro es la columna completa de 16 pisos.
+
+Sólo se refrescan los tiles con el flag: 694k de ~10M. El resto del mapa no
+se toca aunque pase el ciclo.
+
 Nuestra limpieza usa chunks 64×64×16 y edad por chunk, sólo para chunks
-tocados. Detalle en `REFRESH.md`.
+tocados, con retención default de 24 h. Detalle y comparación en `REFRESH.md`.
 
 ## 7. qué cambia en nuestro plan
 
