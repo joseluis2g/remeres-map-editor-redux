@@ -55,7 +55,10 @@ manifiesto; `diff` no los compara porque no son contenido.
 | R.4 | limpieza por chunks 64×64×16, sólo tocados | **ok** | `RefreshManager::process` / `touch` |
 | R.5 | edad persistente por chunk | **ok** | `world/<map>-refresh.state` |
 | R.6 | casas map-owned con migración | **ok** | `toggleMapOwnsHouseItems`, `world/<map>-houses.migrated` |
-| R.7 | runtime con jugador | **no ejecutado** | no se levanta Crystal en esta sesión |
+| R.7 | import de la máscara Refresh del 7.7 | **ok** | 689,728 tiles, 99.33% de 694,421 posiciones |
+| R.8 | OTBM marcado conserva el mapa | **ok** | 19,492,788 tiles, 109,744 house tiles, towns/waypoints |
+| R.9 | split+verify del OTBM marcado | **ok** | 1,208 páginas, verify --deep ok |
+| R.10 | runtime con jugador | **no ejecutado** | no se levanta Crystal en esta sesión |
 
 Tiles refreshable en el mundo de referencia: **8** (en el 7.7 original,
 694,625). El operador debe marcarlos con el brush `Refresh`; sin marcas el

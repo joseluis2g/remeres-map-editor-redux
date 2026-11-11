@@ -7,13 +7,16 @@
 // (at your option) any later version.
 
 #include "io/sector_bundle_io.h"
+#include "io/otbm/otbm_raw.h"
 
 #include <charconv>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -30,7 +33,8 @@ void print_usage() {
 		"  rme-sectors split <world.otbm> <bundle-dir> [--level N] [--jobs N] [--force]\n"
 		"  rme-sectors merge <bundle>/<map>.sectors.json <out.otbm> [--level N]\n"
 		"  rme-sectors verify <bundle>/<map>.sectors.json [--deep] [--json]\n"
-		"  rme-sectors diff <a.sectors.json> <b.sectors.json> [--json]\n");
+		"  rme-sectors diff <a.sectors.json> <b.sectors.json> [--json]\n"
+		"  rme-sectors mark-refresh <world.otbm> <origmap-dir> <out.otbm> [--level N]\n");
 }
 
 bool parse_int(std::string_view text, int& value) {
@@ -206,6 +210,99 @@ int run_diff(const Options& options) {
 	return report.equal ? kExitOk : kExitDifferent;
 }
 
+int run_mark_refresh(const Options& options) {
+	if (options.positional.size() != 3) {
+		std::fprintf(stderr, "mark-refresh needs <world.otbm> <origmap-dir> <out.otbm>\n");
+		return kExitUsage;
+	}
+
+	const std::filesystem::path input = options.positional[0];
+	const std::filesystem::path sec_dir = options.positional[1];
+	const std::filesystem::path output = options.positional[2];
+
+	std::unordered_set<uint64_t> refresh;
+	refresh.reserve(800000);
+
+	std::error_code directory_error;
+	for (const auto& entry : std::filesystem::directory_iterator(sec_dir, std::filesystem::directory_options::skip_permission_denied, directory_error)) {
+		if (!entry.is_regular_file() || entry.path().extension() != ".sec") {
+			continue;
+		}
+
+		unsigned int sx = 0;
+		unsigned int sy = 0;
+		unsigned int sz = 0;
+		if (std::sscanf(entry.path().filename().string().c_str(), "%u-%u-%u.sec", &sx, &sy, &sz) != 3) {
+			continue;
+		}
+
+		std::ifstream file(entry.path());
+		if (!file.is_open()) {
+			std::fprintf(stderr, "warning: cannot open %s\n", entry.path().string().c_str());
+			continue;
+		}
+
+		std::string line;
+		while (std::getline(file, line)) {
+			unsigned int lx = 0;
+			unsigned int ly = 0;
+			if (std::sscanf(line.c_str(), "%u-%u:", &lx, &ly) != 2) {
+				continue;
+			}
+			if (line.find("Refresh") == std::string::npos) {
+				continue;
+			}
+			const uint16_t x = static_cast<uint16_t>(sx * 32 + lx);
+			const uint16_t y = static_cast<uint16_t>(sy * 32 + ly);
+			refresh.insert((static_cast<uint64_t>(x) << 32) | (static_cast<uint64_t>(y) << 16) | sz);
+		}
+	}
+
+	if (directory_error) {
+		std::fprintf(stderr, "cannot read origmap directory: %s\n", directory_error.message().c_str());
+		return kExitIo;
+	}
+	if (refresh.empty()) {
+		std::fprintf(stderr, "no Refresh tiles found in %s\n", sec_dir.string().c_str());
+		return kExitUsage;
+	}
+
+	otbm_raw::Document document;
+	std::string error;
+	if (!otbm_raw::load_document(input, document, error)) {
+		std::fprintf(stderr, "cannot read map: %s\n", error.c_str());
+		return kExitIo;
+	}
+
+	otbm_raw::GzipWriter writer;
+	if (!writer.open(output, options.level, error)) {
+		std::fprintf(stderr, "cannot open output: %s\n", error.c_str());
+		return kExitIo;
+	}
+
+	uint64_t adjusted = 0;
+	const auto adjust = [&refresh](uint16_t x, uint16_t y, uint8_t z, uint32_t flags) -> uint32_t {
+		const uint64_t key = (static_cast<uint64_t>(x) << 32) | (static_cast<uint64_t>(y) << 16) | z;
+		return refresh.contains(key) ? (flags | 0x20) : flags;
+	};
+
+	if (!otbm_raw::rewrite_tile_flags(document, writer, adjust, adjusted, error)) {
+		writer.abort();
+		std::fprintf(stderr, "rewrite failed: %s\n", error.c_str());
+		return kExitIo;
+	}
+	if (!writer.commit(error)) {
+		std::fprintf(stderr, "cannot write output: %s\n", error.c_str());
+		return kExitIo;
+	}
+
+	std::printf("refresh positions: %zu\nchanged tiles: %llu\noutput: %s\n",
+		refresh.size(),
+		static_cast<unsigned long long>(adjusted),
+		output.string().c_str());
+	return kExitOk;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -236,6 +333,9 @@ int main(int argc, char** argv) {
 	}
 	if (command == "diff") {
 		return run_diff(options);
+	}
+	if (command == "mark-refresh") {
+		return run_mark_refresh(options);
 	}
 
 	std::fprintf(stderr, "unknown command: %s\n", argv[1]);

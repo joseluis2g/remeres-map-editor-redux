@@ -20,7 +20,28 @@ Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
   vivo.
 - el `.sec` sólo guarda IDs; no hay edad por item.
 
-## 2. qué hacemos distinto
+## 2. importar la marca del 7.7
+
+El mapa original del 7.7 conserva el flag `Refresh`; el mapa actual de 15.x lo
+perdió. Las coordenadas coinciden: **99.33 %** de las 694,421 posiciones
+Refresh del `origmap` existen en el mapa actual.
+
+```
+rme-sectors mark-refresh <world.otbm> <origmap-dir> <out.otbm> --level 4
+```
+
+- lee los `.sec` de `origmap` y arma el set de posiciones.
+- recorre el OTBM y prende el bit `0x20` en `OTBM_TILE_FLAGS` de cada tile
+  existente; conserva todos los demás flags, atributos e ítems.
+- no modifica el original: escribe una salida nueva, atómica.
+- resultado de referencia: 689,728 tiles cambiados, 18.8 s, 55.6 MB.
+- el OTBM conserva 19,492,788 tiles, 109,744 house tiles, towns y waypoints;
+  `split` + `verify --deep` del resultado da 1,208 páginas y `ok`.
+
+Después de validar la salida, se usa como base del bundle y se reemplaza el
+mundo de producción con backup.
+
+## 3. qué hacemos distinto
 
 El barrido global de 2006 no escala a un mapa de 34k×34k. En vez de recorrer
 todo el mundo, la limpieza es **por chunks y por edad**:
@@ -39,7 +60,7 @@ todo el mundo, la limpieza es **por chunks y por edad**:
 
 La edad es explícita: no hace falta que un tile esté en un ciclo global.
 
-## 3. casas
+## 4. casas
 
 CipSoft guardaba **todo** en el mapa, incluidas las casas; `houses.dat`,
 `owners.dat` y `houseareas.dat` eran metadatos (dueño, renta, subastas,
@@ -59,7 +80,7 @@ CipSoft guardaba **todo** en el mapa, incluidas las casas; `houses.dat`,
 - `toggleMapOwnsHouseItems` requiere `toggleSectorStore = true`; si no, cae a
   `tile_store` y avisa.
 
-## 4. flujo
+## 5. flujo
 
 ```
 boot:
@@ -81,7 +102,7 @@ tick:
   markDirty + sendUpdateTile + saveDirty + saveState
 ```
 
-## 5. configuración
+## 6. configuración
 
 ```lua
 toggleMapRefresh = false
@@ -91,7 +112,7 @@ mapRefreshRetentionHours = 24
 toggleMapOwnsHouseItems = false
 ```
 
-## 6. prueba
+## 7. prueba
 
 1. marcar tiles con el brush `Refresh (0x20)`.
 2. `toggleMapRefresh = true`, `toggleSectorStore = true`,
@@ -104,7 +125,7 @@ toggleMapOwnsHouseItems = false
    confirmar que el contenido de una casa sobrevive a un save/restart y que
    `world/<map>-houses.migrated` aparece.
 
-## 7. límites
+## 8. límites
 
 - snapshot en RAM solo de tiles Refresh; el mundo actual tiene 8, el 7.7
   completo tendría ~70 MB.
@@ -116,7 +137,7 @@ toggleMapOwnsHouseItems = false
   vuelven al contenido base y se pierde lo que estaba solo en `tile_store`.
   Hacer backup antes de activar.
 
-## 8. build
+## 9. build
 
 - servidor: `cmake --build build/windows-release --config RelWithDebInfo
   --target crystalserver` verde con MSVC 19.44.

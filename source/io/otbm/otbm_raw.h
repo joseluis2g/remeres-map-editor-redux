@@ -105,6 +105,15 @@ struct Document;
 // skipped after the callback so spans stay valid.
 [[nodiscard]] bool for_each_tile(const Document& document, const AreaRef& area, const TileVisitor& visitor, std::string& error);
 
+using TileFlagAdjuster = std::function<uint32_t(uint16_t x, uint16_t y, uint8_t z, uint32_t flags)>;
+
+class GzipWriter;
+
+// Rewrites the document to writer, adjusting each tile's OTBM_TILE_FLAGS.
+// Tiles whose flags do not change are copied verbatim; other attributes and
+// item bytes are preserved. `adjusted` receives the number of changed tiles.
+[[nodiscard]] bool rewrite_tile_flags(const Document& document, GzipWriter& writer, const TileFlagAdjuster& adjust, uint64_t& adjusted, std::string& error);
+
 struct Document {
 	std::vector<uint8_t> bytes;
 	Header header;

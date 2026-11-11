@@ -36,6 +36,9 @@ add_executable(rme-sectors
 	${SECTOR_SOURCE_DIR}/tools/sectorize_main.cpp
 )
 target_link_libraries(rme-sectors PRIVATE sector_core)
+if(MSVC)
+	target_compile_definitions(rme-sectors PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 
 add_executable(sector-bundle-tests
 	${CMAKE_CURRENT_LIST_DIR}/../../tests/test_sector_bundle_cpp.cpp

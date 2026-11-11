@@ -330,6 +330,158 @@ bool for_each_tile(const Document& document, const AreaRef& area, const TileVisi
 	return cursor == area.end_marker;
 }
 
+namespace {
+
+bool write_adjusted_tile(const Document& document, GzipWriter& writer, const AreaRef& area, const NodeRef& tile, uint32_t tile_end, const TileFlagAdjuster& adjust, uint64_t& adjusted, std::string& error) {
+	PropReader props(document, tile.props_begin, tile.props_end);
+	const uint8_t offset_x = props.u8();
+	const uint8_t offset_y = props.u8();
+	if (!props.ok()) {
+		error = "invalid tile header while rewriting";
+		return false;
+	}
+
+	uint32_t house_id = 0;
+	uint32_t after_house = props.position();
+	if (tile.type == HouseTile) {
+		house_id = props.u32();
+		if (!props.ok()) {
+			error = "invalid house tile header while rewriting";
+			return false;
+		}
+		after_house = props.position();
+	}
+
+	uint32_t flags = 0;
+	uint32_t after_flags = after_house;
+	if (after_house < tile.props_end && document.bytes[after_house] == 3) {
+		PropReader flag_reader(document, after_house + 1, tile.props_end);
+		flags = flag_reader.u32();
+		if (!flag_reader.ok()) {
+			error = "invalid tile flags while rewriting";
+			return false;
+		}
+		after_flags = flag_reader.position();
+	}
+
+	const uint16_t x = static_cast<uint16_t>(area.base_x + offset_x);
+	const uint16_t y = static_cast<uint16_t>(area.base_y + offset_y);
+	const uint32_t new_flags = adjust(x, y, area.base_z, flags);
+	if (new_flags == flags) {
+		const size_t length = tile_end - tile.start;
+		return writer.write_raw(document.bytes.data() + tile.start, length);
+	}
+
+	if (!writer.write_byte_raw(kNodeStart) || !writer.write_byte_raw(tile.type) ||
+		!writer.write_u8_escaped(offset_x) || !writer.write_u8_escaped(offset_y)) {
+		error = "cannot write tile header";
+		return false;
+	}
+	if (tile.type == HouseTile && !writer.write_u32_escaped(house_id)) {
+		error = "cannot write house tile id";
+		return false;
+	}
+	if (new_flags != 0) {
+		if (!writer.write_byte_raw(3) || !writer.write_u32_escaped(new_flags)) {
+			error = "cannot write tile flags";
+			return false;
+		}
+	}
+	if (after_flags < tile.props_end) {
+		if (!writer.write_raw(document.bytes.data() + after_flags, tile.props_end - after_flags)) {
+			error = "cannot copy tile attributes";
+			return false;
+		}
+	}
+	if (tile.props_end < tile_end) {
+		if (!writer.write_raw(document.bytes.data() + tile.props_end, tile_end - tile.props_end)) {
+			error = "cannot copy tile body";
+			return false;
+		}
+	}
+	++adjusted;
+	return true;
+}
+
+} // namespace
+
+bool rewrite_tile_flags(const Document& document, GzipWriter& writer, const TileFlagAdjuster& adjust, uint64_t& adjusted, std::string& error) {
+	adjusted = 0;
+
+	if (!writer.write_raw(document.bytes.data(), 4)) {
+		error = "cannot write OTBM magic";
+		return false;
+	}
+	if (!writer.write_byte_raw(kNodeStart) || !writer.write_byte_raw(Root) ||
+		!writer.write_u32_escaped(document.header.version) ||
+		!writer.write_u16_escaped(document.header.width) ||
+		!writer.write_u16_escaped(document.header.height) ||
+		!writer.write_u32_escaped(document.header.items_major) ||
+		!writer.write_u32_escaped(document.header.items_minor) ||
+		!writer.write_byte_raw(kNodeStart) || !writer.write_byte_raw(MapData)) {
+		error = "cannot write OTBM header";
+		return false;
+	}
+	if (!document.header.map_attrs.empty() &&
+		!writer.write_raw(document.header.map_attrs.data(), document.header.map_attrs.size())) {
+		error = "cannot write map attributes";
+		return false;
+	}
+
+	for (const AreaRef& area : document.areas) {
+		if (!writer.write_byte_raw(kNodeStart) || !writer.write_byte_raw(TileArea) ||
+			!writer.write_u16_escaped(area.base_x) ||
+			!writer.write_u16_escaped(area.base_y) ||
+			!writer.write_u8_escaped(area.base_z)) {
+			error = "cannot write tile area header";
+			return false;
+		}
+
+		uint32_t cursor = area.children_begin;
+		while (cursor < area.end_marker) {
+			NodeRef child;
+			if (!begin_node(document, cursor, child, error)) {
+				return false;
+			}
+			const uint32_t start = child.start;
+			if (!skip_node_body(document, cursor, error)) {
+				return false;
+			}
+			const uint32_t end = cursor;
+
+			if (child.type == Tile || child.type == HouseTile) {
+				if (!write_adjusted_tile(document, writer, area, child, end, adjust, adjusted, error)) {
+					return false;
+				}
+			} else if (!writer.write_raw(document.bytes.data() + start, end - start)) {
+				error = "cannot copy area child";
+				return false;
+			}
+		}
+		if (!writer.write_byte_raw(kNodeEnd)) {
+			error = "cannot close tile area";
+			return false;
+		}
+	}
+
+	if (document.towns.valid() &&
+		!writer.write_raw(document.bytes.data() + document.towns.begin, document.towns.size())) {
+		error = "cannot copy towns";
+		return false;
+	}
+	if (document.waypoints.valid() &&
+		!writer.write_raw(document.bytes.data() + document.waypoints.begin, document.waypoints.size())) {
+		error = "cannot copy waypoints";
+		return false;
+	}
+
+	if (!writer.write_byte_raw(kNodeEnd) || !writer.write_byte_raw(kNodeEnd)) {
+		error = "cannot close OTBM";
+		return false;
+	}
+	return true;
+}
+
 bool read_file_maybe_gzip(const std::filesystem::path& path, std::vector<uint8_t>& out, bool& was_gzip, std::string& error) {
 	out.clear();
 	was_gzip = false;
