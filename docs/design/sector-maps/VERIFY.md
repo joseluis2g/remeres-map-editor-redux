@@ -1,0 +1,58 @@
+# VERIFY — mapas en sectores
+
+Una fila por métrica, con comando y número. Sin adjetivos.
+
+## P1 — formato y CLI
+
+Máquina: dev workstation, MSVC 19.44, Release, `build-sectorize`.
+Input: `server/data-global/world/world.otbm` (53,471,153 B gzip).
+Comando base:
+
+```
+cmake -S tools/sectorize -B build-sectorize -G "Visual Studio 17 2022" -A x64
+cmake --build build-sectorize --config Release --parallel 8
+rme-sectors split <world.otbm> <bundle> --jobs 8
+rme-sectors verify <bundle>/world.sectors.json --deep
+rme-sectors merge <bundle>/world.sectors.json <out.otbm>
+```
+
+| # | métrica | objetivo | resultado | evidencia |
+|---|---|---|---|---|
+| P1.1 | split del mundo de referencia | ≤ 30 s | **4.2 s** | 1,208 páginas, 19,492,788 tiles |
+| P1.2 | páginas generadas | 1,208 | **1,208** | manifest |
+| P1.3 | tiles preservados | 19,492,788 | **19,492,788** | manifest + verify |
+| P1.4 | house tiles preservados | 109,744 | **109,744** | houses index + verify |
+| P1.5 | casas | — | **995** | houses index |
+| P1.6 | page bytes | ~54 MB | **54,509,958 B** | manifest |
+| P1.7 | verify --deep | ok ≤ 10 s | **ok, 2.6 s** | 1,208 páginas, hashes, house index |
+| P1.8 | merge | ≤ 20 s | **4.5 s** | 54,722,384 B, 19,492,788 tiles |
+| P1.9 | round-trip split→merge→split | pages idénticas | **equal** | `rme-sectors diff`, 0 cambios |
+| P1.10 | tests unitarios | verdes | **ok** | `sector-bundle-tests` |
+| P1.11 | determinismo del manifiesto | byte-idéntico | **ok** | test `manifest deterministic` |
+| P1.12 | corrupción detectada | sí | **sí** | test `corruption detected` |
+
+Detalle del round-trip real:
+
+```
+rme-sectors split world.otbm sector-world          -> 1,208 pages, 54,509,958 B
+rme-sectors merge sector-world/world.sectors.json world-merged.otbm
+                                                   -> 54,722,384 B
+rme-sectors split world-merged.otbm sector-world-merged
+                                                   -> 1,208 pages, 54,509,958 B
+rme-sectors diff sector-world/world.sectors.json sector-world-merged/world-merged.sectors.json
+                                                   -> equal
+```
+
+Los hashes de página, el global y los sidecars coinciden. La única diferencia
+esperada es el nombre del mapa (`world` vs `world-merged`) y el nombre del
+manifiesto; `diff` no los compara porque no son contenido.
+
+## límites conocidos de P1
+
+- Los mips de minimapa no se generan en el CLI (necesitan la paleta de ítems
+  del editor). Quedan para P2, como dice `PLAN.md`.
+- El CLI enlaza zlib por DLL en Windows. En la máquina de desarrollo hay que
+  agregar `...\vcpkg_installed\x64-windows\bin` al `PATH` para correr los
+  binarios; el build principal del editor ya resuelve esto.
+- `split` no verifica el bundle al terminar; el flujo es `split` y `verify`.
+  P2 puede encadenarlo.
