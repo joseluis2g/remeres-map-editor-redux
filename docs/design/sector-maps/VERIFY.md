@@ -52,8 +52,8 @@ manifiesto; `diff` no los compara porque no son contenido.
 | R.1 | servidor compila con el reset | **ok** | `cmake --build ... --target crystalserver`, MSVC 19.44 |
 | R.2 | flag OTBM Refresh se lee y se escribe en el live | **ok** | `OTBM_TILEFLAG_REFRESH` / `packTileFlags` bit 5 |
 | R.3 | snapshot de tile base | **ok** | `SectorStore::captureTile` / `restoreTile` |
-| R.4 | limpieza por chunks 64×64×16, sólo tocados | **ok** | `RefreshManager::process` / `touch` |
-| R.5 | edad persistente por chunk | **ok** | `world/<map>-refresh.state` |
+| R.4 | cursor CipSoft por cilindros 32×32×16 | **ok** | `RefreshManager::process` |
+| R.5 | ciclo 4.8 h con rate automático | **ok** | 1,102 cilindros → ~4/min |
 | R.6 | casas map-owned con migración | **ok** | `toggleMapOwnsHouseItems`, `world/<map>-houses.migrated` |
 | R.7 | import de la máscara Refresh del 7.7 | **ok** | 689,728 tiles, 99.33% de 694,421 posiciones |
 | R.8 | OTBM marcado conserva el mapa | **ok** | 19,492,788 tiles, 109,744 house tiles, towns/waypoints |

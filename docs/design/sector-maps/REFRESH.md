@@ -1,8 +1,9 @@
-# FLOOR RESET — limpieza por chunks
+# FLOOR RESET — limpieza estilo CipSoft
 
-Implementación de la limpieza del mapa: tiles marcados `Refresh` vuelven a su
-estado base cuando el **chunk** que los contiene envejece. No es un timestamp
-por item; la edad es la del chunk desde el último cambio de jugador.
+Copia el algoritmo del 7.7: un cursor recorre cilindros 32×32×16 en orden
+x-rápido/y-lento y restaura los tiles `Refresh` desde la base. La adaptación
+para un mapa grande y disperso es no recorrer cilindros vacíos y calcular el
+ritmo para conservar el tiempo de ciclo.
 
 ## 1. qué hace el 7.7
 
@@ -10,22 +11,45 @@ Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
 
 - `Refresh` es un flag de **tile**, no de item:
   `21-4: Refresh, Content={351}`.
-- `map/` tiene 694,625 tiles con `Refresh`; `origmap/` 694,421.
+- `map/`: 694,625 tiles con `Refresh`; `origmap/`: 694,421.
 - `map.dat`: `RefreshedCylinders = 8` por minuto.
-- cilindro = 32×32×16; el barrido recorre el mapa en orden y tarda ~4 h en
-  dar una vuelta completa.
-- tiempos: 48×48 columnas = 2,304 cilindros; 8/min = 288 min = **4.8 h** por
-  ciclo. El tick de ~1 minuto vive en el código, no en la configuración.
-- la cifra de ~100 h que aparece en la decompilación es el bug del cursor
-  inicial (`RefreshX/RefreshY` en `INT_MAX`), no el ciclo real.
-- Tibia moderna hace 4 floor resets por día (cada 6 h).
-- `bin/game`: `Refreshe Sektor`, `RefreshSector`, `SectorRefreshable`,
-  `RefreshMap`.
-- `cannot patch ORIGMAP`: la base no se toca; el reset opera sobre el mapa
-  vivo.
-- el `.sec` sólo guarda IDs; no hay edad por item.
+- cilindro = 32×32×16; cursor `RefreshX`/`RefreshY`, x-rápido.
+- 48×48 columnas = 2,304 cilindros; 8/min = **288 min = 4.8 h** por ciclo.
+- el tick de ~1 minuto está en el código, no en la configuración.
+- `RefreshSector`, `SectorRefreshable`, `Refreshe Sektor` y `RefreshMap` en
+  `bin/game`.
+- `cannot patch ORIGMAP`: el reset trabaja sobre el mapa vivo, nunca sobre la
+  base.
+- casas: el mapa guarda los tiles de casa; `houses.dat`, `owners.dat` y
+  `houseareas.dat` son metadatos. El reset no borra una casa con dueño.
+- no hay timestamp por item; la "edad" es la posición del cilindro en el
+  ciclo.
 
-## 2. importar la marca del 7.7
+La cifra de ~100 h de la decompilación es el bug del cursor inicial
+(`RefreshX/RefreshY` en `INT_MAX`), no el ciclo real. Tibia moderna hace 4
+floor resets por día (cada 6 h).
+
+## 2. qué hacemos
+
+Mismo algoritmo, con dos concesiones para mapas de 34k:
+
+- cilindro = 32×32×16, lista ordenada por `(sy, sx)`, cursor x-rápido.
+- sólo entran cilindros que contienen al menos un tile `Refresh`. El 7.7
+  recorría también los vacíos; en un mapa disperso eso daría meses.
+- el cursor se persiste en `world/<map>-refresh.state` para no reiniciar el
+  ciclo en cada boot (`mapRefreshPersistCursor`). CipSoft lo reiniciaba.
+- el ritmo se puede fijar con `mapRefreshCylindersPerMinute`; si es 0 se
+  calcula desde `mapRefreshCycleHours` para mantener el ciclo de 4.8 h.
+
+Con la máscara importada del 7.7 hay **1,102 cilindros** con tiles Refresh. A
+4.8 h eso da ~4/min; con 8/min el ciclo baja a 2.3 h. CipSoft tenía 2,304
+columnas y 8/min = 4.8 h.
+
+Cada tick procesa `rate * interval / 60` cilindros (mínimo 1), restaura sólo
+los tiles `Refresh`, saltea tiles con jugador y notifica a los espectadores.
+Si un tile se saltea, se reintenta en la vuelta siguiente (el cursor avanza).
+
+## 3. importar la marca del 7.7
 
 El mapa original del 7.7 conserva el flag `Refresh`; el mapa actual de 15.x lo
 perdió. Las coordenadas coinciden: **99.33 %** de las 694,421 posiciones
@@ -37,110 +61,71 @@ rme-sectors mark-refresh <world.otbm> <origmap-dir> <out.otbm> --level 4
 
 - lee los `.sec` de `origmap` y arma el set de posiciones.
 - recorre el OTBM y prende el bit `0x20` en `OTBM_TILE_FLAGS` de cada tile
-  existente; conserva todos los demás flags, atributos e ítems.
+  existente; conserva flags, atributos, ítems, casas, towns y waypoints.
 - no modifica el original: escribe una salida nueva, atómica.
 - resultado de referencia: 689,728 tiles cambiados, 18.8 s, 55.6 MB.
-- el OTBM conserva 19,492,788 tiles, 109,744 house tiles, towns y waypoints;
-  `split` + `verify --deep` del resultado da 1,208 páginas y `ok`.
-
-Después de validar la salida, se usa como base del bundle y se reemplaza el
-mundo de producción con backup.
-
-## 3. qué hacemos distinto
-
-El barrido global de 2006 no escala a un mapa de 34k×34k. En vez de recorrer
-todo el mundo, la limpieza es **por chunks y por edad**:
-
-- chunk = 64×64×16 (65,536 tiles).
-- solo son candidatos los chunks que un jugador tocó. El costo sigue la
-  actividad, no el tamaño del mapa.
-- `mapRefreshRetentionHours` (default 24) define la edad mínima.
-- `mapRefreshChunksPerMinute` (default 8) y `mapRefreshIntervalSeconds`
-  (default 60) limitan el ritmo.
-- se procesan primero los chunks más viejos.
-- si un tile tiene un jugador, el chunk no se completa y se reintenta.
-- el estado (`chunk <key> <timestamp>`) se guarda en
-  `data/<pack>/world/<map>-refresh.state`; al arrancar se siembra desde la
-  fecha de los `.otbms` del overlay vivo.
-
-La edad es explícita: no hace falta que un tile esté en un ciclo global.
+- `split` + `verify --deep` del resultado: 1,208 páginas, `ok`.
 
 ## 4. casas
 
-CipSoft guardaba **todo** en el mapa, incluidas las casas; `houses.dat`,
-`owners.dat` y `houseareas.dat` eran metadatos (dueño, renta, subastas,
-áreas). Hacemos lo mismo con `toggleMapOwnsHouseItems = true`:
+CipSoft guardaba **todo** en el mapa, incluidas las casas; los `.dat` de casas
+eran metadatos. Hacemos lo mismo con `toggleMapOwnsHouseItems = true`:
 
-- el overlay vivo incluye house tiles (`SectorStore` deja de saltearlos).
-- `Map::save` deja de escribir `IOMapSerialize::saveHouseItems`; el mapa es
-  la fuente del contenido.
-- la primera vez se importan las filas existentes de `tile_store` al mapa,
-  se marcan esos sectores sucios y se escribe
-  `world/<map>-houses.migrated` después del primer save. En arranques
-  siguientes no se vuelve a leer `tile_store`.
-- los metadatos de casa (dueño, renta, subastas) siguen en la base de datos.
-- el reset **no** toca casas: son propiedad del jugador. Se guardan, no se
-  limpian. Es la misma distinción que hacía CipSoft entre guardar el mapa y
-  refrescar tiles.
-- `toggleMapOwnsHouseItems` requiere `toggleSectorStore = true`; si no, cae a
-  `tile_store` y avisa.
+- el overlay vivo incluye house tiles.
+- `Map::save` deja de escribir `IOMapSerialize::saveHouseItems`.
+- la primera vez importa `tile_store` al mapa, marca esos sectores sucios y
+  escribe `world/<map>-houses.migrated` después del primer save.
+- los metadatos de casa (dueño, renta, subastas) siguen en la DB.
+- el reset no toca casas: se guardan, no se limpian.
+- requiere `toggleSectorStore = true`; si no, cae a `tile_store`.
 
-## 5. flujo
+## 5. configuración
+
+```lua
+toggleMapRefresh = false
+mapRefreshCylindersPerMinute = 0    -- 0 = calcular desde cycleHours
+mapRefreshIntervalSeconds = 60
+mapRefreshCycleHours = 4.8
+mapRefreshPersistCursor = true
+toggleMapOwnsHouseItems = false
+```
+
+## 6. flujo
 
 ```
 boot:
-  IOMap::loadMap                       base
-  g_refresh.initialize(map)            captura tiles Refresh de la base
-  SectorStore::initialize              overlay vivo
-  g_refresh.observeOverlay(dir)        siembra edades desde .otbms
+  IOMap::loadMap                  base
+  g_refresh.initialize(map)       captura tiles Refresh, arma cilindros
+  SectorStore::initialize         overlay vivo
   Lua items / casas / zonas
   SectorStore::activate
-  g_refresh.start                      cycleEvent
-
-cada cambio de tile:
-  Tile::markDirty -> SectorStore::markDirty -> g_refresh.touch(x,y)
-    (solo si el chunk tiene tiles Refresh)
+  g_refresh.start                 cycleEvent
 
 tick:
-  chunks con edad >= retention, más viejos primero
+  N cilindros desde el cursor
   restoreTile desde el snapshot base
   markDirty + sendUpdateTile + saveDirty + saveState
 ```
 
-## 6. configuración
-
-```lua
-toggleMapRefresh = false
-mapRefreshChunksPerMinute = 8
-mapRefreshIntervalSeconds = 60
-mapRefreshRetentionHours = 24
-toggleMapOwnsHouseItems = false
-```
-
 ## 7. prueba
 
-1. marcar tiles con el brush `Refresh (0x20)`.
-2. `toggleMapRefresh = true`, `toggleSectorStore = true`,
-   `mapRefreshRetentionHours = 1` (o 0 para probar rápido).
-3. tirar un item y forzar con Lua: `Game.forceMapRefresh(1000)`.
-4. verificar log `[Refresh] reset ...`, el item desaparece y el tile vuelve a
-   la base; `world/<map>-refresh.state` avanza.
-5. con un jugador en el tile, ese tile se saltea y se reintenta.
-6. para casas: activar `toggleMapOwnsHouseItems` en un mundo de prueba,
-   confirmar que el contenido de una casa sobrevive a un save/restart y que
-   `world/<map>-houses.migrated` aparece.
+1. marcar tiles con el brush `Refresh (0x20)` o importar la máscara del 7.7.
+2. `toggleMapRefresh = true`, `mapRefreshIntervalSeconds = 10`,
+   `mapRefreshCylindersPerMinute = 1000` para no esperar.
+3. tirar un item y esperar el tick, o `Game.forceMapRefresh(1000)`.
+4. verificar `[Refresh] reset ...`, el item desaparece y el tile vuelve a la
+   base; `world/<map>-refresh.state` avanza.
+5. con un jugador en el tile, se saltea y se reintenta en la vuelta siguiente.
 
 ## 8. límites
 
-- snapshot en RAM solo de tiles Refresh; el mundo actual tiene 8, el 7.7
-  completo tendría ~70 MB.
-- casas: el reset las excluye aunque el mapa las guarde.
-- monstruos: no se recrean; los respawnea el sistema normal.
-- `world-swap` (S3) todavía no existe; esto no depende de él.
-- el modo map-owned de casas asume que el overlay es la fuente después del
-  primer save; si se borra `world-live/` (futuro `-sectors/`), las casas
-  vuelven al contenido base y se pierde lo que estaba solo en `tile_store`.
-  Hacer backup antes de activar.
+- snapshot en RAM sólo de tiles Refresh; el mundo actual tiene 8 sin importar
+  la máscara, 689k con la máscara del 7.7 (~70 MB).
+- el reset no recrea monstruos; los respawnea el sistema normal.
+- cilindros vacíos no se recorren: desviación deliberada del 7.7.
+- el cursor persistente es una mejora; `mapRefreshPersistCursor = false` imita
+  el reinicio de CipSoft.
+- `world-swap` (S3) todavía no existe.
 
 ## 9. build
 
