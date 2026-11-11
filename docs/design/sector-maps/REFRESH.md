@@ -1,131 +1,124 @@
-# FLOOR RESET — limpieza de sectores
+# FLOOR RESET — limpieza por chunks
 
-Implementación del mecanismo que CipSoft usa para limpiar el mapa: tiles
-marcados `Refresh` vuelven a su estado base en un barrido cíclico. No es la
-"edad de un item"; es la edad del **cilindro** (32×32×16) dentro del ciclo.
+Implementación de la limpieza del mapa: tiles marcados `Refresh` vuelven a su
+estado base cuando el **chunk** que los contiene envejece. No es un timestamp
+por item; la edad es la del chunk desde el último cambio de jugador.
 
 ## 1. qué hace el 7.7
 
 Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
 
-- el flag `Refresh` es un flag de **tile**, no de item:
+- `Refresh` es un flag de **tile**, no de item:
   `21-4: Refresh, Content={351}`.
-- `map/` tiene 694,625 tiles con `Refresh`; `origmap/` 694,421. La base y la
-  copia viva comparten el flag.
-- `map.dat` configura `RefreshedCylinders = 8` por minuto.
-- `bin/game`: `Refreshe Sektor %d/%d/%d ...`, `RefreshSector`,
-  `SectorRefreshable`, `RefreshMap: Fehler beim Bearbeiten der Datei`.
-- el hilo de OTLand confirma: cada tile refreshable se renueva
-  aproximadamente cada 4 horas; el barrido avanza por sectores en orden y
-  tarda horas en dar la vuelta.
+- `map/` tiene 694,625 tiles con `Refresh`; `origmap/` 694,421.
+- `map.dat`: `RefreshedCylinders = 8` por minuto.
+- cilindro = 32×32×16; el barrido recorre el mapa en orden y tarda ~4 h en
+  dar una vuelta completa.
+- `bin/game`: `Refreshe Sektor`, `RefreshSector`, `SectorRefreshable`,
+  `RefreshMap`.
 - `cannot patch ORIGMAP`: la base no se toca; el reset opera sobre el mapa
   vivo.
+- el `.sec` sólo guarda IDs; no hay edad por item.
 
-Semántica: un cilindro es una columna de 32×32 tiles en todos los pisos. El
-servidor restaura el contenido base de sus tiles refreshable, lo que borra
-ítems tirados por jugadores, y deja el resto del sector intacto. Los tiles
-con jugadores se saltean y se reintentan.
+## 2. qué hacemos distinto
 
-## 2. qué implementamos
+El barrido global de 2006 no escala a un mapa de 34k×34k. En vez de recorrer
+todo el mundo, la limpieza es **por chunks y por edad**:
 
-### editor
+- chunk = 64×64×16 (65,536 tiles).
+- solo son candidatos los chunks que un jugador tocó. El costo sigue la
+  actividad, no el tamaño del mapa.
+- `mapRefreshRetentionHours` (default 24) define la edad mínima.
+- `mapRefreshChunksPerMinute` (default 8) y `mapRefreshIntervalSeconds`
+  (default 60) limitan el ritmo.
+- se procesan primero los chunks más viejos.
+- si un tile tiene un jugador, el chunk no se completa y se reintenta.
+- el estado (`chunk <key> <timestamp>`) se guarda en
+  `data/<pack>/world/<map>-refresh.state`; al arrancar se siembra desde la
+  fecha de los `.otbms` del overlay vivo.
 
-- `TILESTATE_REFRESH = 0x20` ya existía en `source/map/tile.h` y ya se
-  serializa en `OTBM_ATTR_TILE_FLAGS`.
-- se agrega el brush `Refresh brush (0x20)` al palette de flags
-  (`brush.cpp`, `brush_manager.h`, `tool_options_surface.cpp`,
-  `flag_brush.cpp`). Pintar con él marca el tile; el flag viaja en el OTBM.
-- las casas se excluyen del reset en el servidor; no hace falta marcar casa.
+La edad es explícita: no hace falta que un tile esté en un ciclo global.
 
-### servidor
+## 3. casas
 
-- `OTBM_TILEFLAG_REFRESH = 1 << 5` (`io_definitions.hpp`).
-- `TILESTATE_REFRESH = 1 << 29` (`items_definitions.hpp`, flag de mapa).
-- `IOMap::parseTileArea` traduce el bit OTBM al flag del tile.
-- `SectorStore` guarda/restaura el flag en el overlay vivo y expone:
-  - `captureTile(const Tile&)` → blob con flags, ground e items.
-  - `restoreTile(Tile&, span)` → reemplaza el contenido.
-- `RefreshManager` (`src/game/refresh/refresh_manager.cpp`):
-  - al cargar el mapa base, antes del overlay y de los scripts de arranque,
-    captura el contenido de cada tile con flag y lo agrupa por cilindro.
-  - un `cycleEvent` procesa N cilindros por intervalo.
-  - restaura los tiles, saltea tiles con jugadores, notifica a los
-    espectadores, marca los sectores sucios y persiste el cursor.
-  - el estado vive en
-    `data/<dataPackDirectory>/world/<mapName>-refresh.state`
-    (`cursor` + `last_refresh`).
-- configuración (`config.lua.dist`):
-  - `toggleMapRefresh` (default `false`)
-  - `mapRefreshCylindersPerMinute` (default `8`)
-  - `mapRefreshIntervalSeconds` (default `60`, mínimo 10)
+CipSoft guardaba **todo** en el mapa, incluidas las casas; `houses.dat`,
+`owners.dat` y `houseareas.dat` eran metadatos (dueño, renta, subastas,
+áreas). Hacemos lo mismo con `toggleMapOwnsHouseItems = true`:
 
-### por qué no hay "item age"
+- el overlay vivo incluye house tiles (`SectorStore` deja de saltearlos).
+- `Map::save` deja de escribir `IOMapSerialize::saveHouseItems`; el mapa es
+  la fuente del contenido.
+- la primera vez se importan las filas existentes de `tile_store` al mapa,
+  se marcan esos sectores sucios y se escribe
+  `world/<map>-houses.migrated` después del primer save. En arranques
+  siguientes no se vuelve a leer `tile_store`.
+- los metadatos de casa (dueño, renta, subastas) siguen en la base de datos.
+- el reset **no** toca casas: son propiedad del jugador. Se guardan, no se
+  limpian. Es la misma distinción que hacía CipSoft entre guardar el mapa y
+  refrescar tiles.
+- `toggleMapOwnsHouseItems` requiere `toggleSectorStore = true`; si no, cae a
+  `tile_store` y avisa.
 
-El original no guarda un timestamp por item ni lo escribe en el `.sec`. El
-`.sec` sólo tiene IDs (`Content={4601}`). La limpieza es por tile y por
-cilindro; la "edad" es la posición en el ciclo. Agregar un timestamp por item
-sería un sistema distinto, más caro y no es lo que hace Tibia. Si más adelante
-se necesita retención fina por item, se diseña aparte.
-
-## 3. flujo
+## 4. flujo
 
 ```
 boot:
-  IOMap::loadMap                       base OTBM
-  g_refresh.initialize(map)            captura tiles Refresh (antes del live)
-  SectorStore::initialize              overlay de jugadores
-  Lua items / houses / zones
+  IOMap::loadMap                       base
+  g_refresh.initialize(map)            captura tiles Refresh de la base
+  SectorStore::initialize              overlay vivo
+  g_refresh.observeOverlay(dir)        siembra edades desde .otbms
+  Lua items / casas / zonas
   SectorStore::activate
   g_refresh.start                      cycleEvent
 
-tick (cada N segundos):
-  por cada cilindro del cursor:
-    por cada tile snapshot:
-      si hay jugador -> skip
-      restoreTile
-      markDirty
-      sendUpdateTile a espectadores
-  saveDirty
-  guardar cursor
+cada cambio de tile:
+  Tile::markDirty -> SectorStore::markDirty -> g_refresh.touch(x,y)
+    (solo si el chunk tiene tiles Refresh)
+
+tick:
+  chunks con edad >= retention, más viejos primero
+  restoreTile desde el snapshot base
+  markDirty + sendUpdateTile + saveDirty + saveState
 ```
 
-Un tile refrescado en el `map/` vivo se reescribe a base en el próximo
-`saveDirty`; el overlay no se borra a ciegas porque el mismo sector 16×16
-puede contener tiles no refreshable con ítems de jugadores.
+## 5. configuración
 
-## 4. límites
+```lua
+toggleMapRefresh = false
+mapRefreshChunksPerMinute = 8
+mapRefreshIntervalSeconds = 60
+mapRefreshRetentionHours = 24
+toggleMapOwnsHouseItems = false
+```
 
-- casas: excluidas (`tile->getHouse()`); su contenido lo maneja la
-  persistencia de casas.
-- jugadores: el tile se saltea; se reintenta en la vuelta siguiente.
-- monstruos: no se recrean en el tick; el sistema de spawn normal los
-  respawnea. CipSoft llama `RefreshSector` para monstruos; separarlo es
-  deuda explícita.
-- memoria: el snapshot es sólo de tiles refreshable. En el mundo de
-  referencia hay 8; con los 694k del 7.7 serían ~70 MB. Se mide al habilitar.
-- el snapshot se toma del **base**, no del live; un ítem de quest puesto por
-  Lua sobre un tile refreshable se pierde en el reset. Es la misma semántica
-  de `origmap`: no marcar tiles con contenido de quest.
-- el estado del cursor no es crítico: si se pierde, el ciclo reinicia en 0.
-- no hay patch system (`map.dat`) todavía; cuando exista, se aplica después
-  de base + live y antes del snapshot.
+## 6. prueba
 
-## 5. cómo probar
+1. marcar tiles con el brush `Refresh (0x20)`.
+2. `toggleMapRefresh = true`, `toggleSectorStore = true`,
+   `mapRefreshRetentionHours = 1` (o 0 para probar rápido).
+3. tirar un item y forzar con Lua: `Game.forceMapRefresh(1000)`.
+4. verificar log `[Refresh] reset ...`, el item desaparece y el tile vuelve a
+   la base; `world/<map>-refresh.state` avanza.
+5. con un jugador en el tile, ese tile se saltea y se reintenta.
+6. para casas: activar `toggleMapOwnsHouseItems` en un mundo de prueba,
+   confirmar que el contenido de una casa sobrevive a un save/restart y que
+   `world/<map>-houses.migrated` aparece.
 
-1. marcar tiles con el brush `Refresh` (por ejemplo, una plaza con basura).
-2. `toggleMapRefresh = true`, `mapRefreshIntervalSeconds = 10`,
-   `mapRefreshCylindersPerMinute = 1000` para no esperar.
-3. tirar un ítem y esperar el tick, o forzar el barrido desde Lua:
-   `Game.forceMapRefresh(1000)`.
-4. verificar: el ítem desaparece, el tile vuelve al contenido base, el log
-   muestra `[Refresh] reset ...`, y `world/<map>-refresh.state` avanza.
-5. con un jugador parado en el tile, el reset se saltea y se ve el aviso en
-   debug.
+## 7. límites
 
-## 6. verificación de build
+- snapshot en RAM solo de tiles Refresh; el mundo actual tiene 8, el 7.7
+  completo tendría ~70 MB.
+- casas: el reset las excluye aunque el mapa las guarde.
+- monstruos: no se recrean; los respawnea el sistema normal.
+- `world-swap` (S3) todavía no existe; esto no depende de él.
+- el modo map-owned de casas asume que el overlay es la fuente después del
+  primer save; si se borra `world-live/` (futuro `-sectors/`), las casas
+  vuelven al contenido base y se pierde lo que estaba solo en `tile_store`.
+  Hacer backup antes de activar.
+
+## 8. build
 
 - servidor: `cmake --build build/windows-release --config RelWithDebInfo
   --target crystalserver` verde con MSVC 19.44.
-- editor: los cambios son de brush/palette; el build principal no se pudo
-  configurar en esta sesión por `FindwxWidgets` con CMake 4.3. Validar en el
-  preset `windows-release` antes de mergear.
+- editor: brush de Refresh; el build principal no se pudo configurar en esta
+  sesión (`FindwxWidgets` + CMake 4.3). Validar en `windows-release`.

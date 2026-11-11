@@ -116,16 +116,20 @@ Lectura:
 
 - flag de tile `Refresh` en el `.sec`: `21-04: Refresh, Content={351}`.
 - `map/`: 694,625 tiles con el flag; `origmap/`: 694,421.
-- `map.dat`: `RefreshedCylinders = 8`; el hilo de decompilación calcula un
-  ciclo de ~4 horas por tile (el orden recorre sectores en x/y).
+- `map.dat`: `RefreshedCylinders = 8`; cilindro = 32×32×16; el hilo de
+  decompilación calcula un ciclo de ~4 horas por tile (el orden recorre
+  sectores en x/y).
 - `RefreshSector`, `SectorRefreshable`, `Refreshe Sektor %d/%d/%d ...` y
   `RefreshMap: Fehler beim Bearbeiten der Datei (%s)` en `bin/game`.
 - `cannot patch ORIGMAP`: el reset trabaja sobre el mapa vivo, nunca sobre la
   base.
+- casas: el mapa guarda los tiles de casa; `houses.dat`, `owners.dat` y
+  `houseareas.dat` son metadatos. El reset no borra una casa con dueño.
 - el `.sec` sólo guarda IDs; no hay timestamp por item. La "edad" es la
   posición del cilindro en el ciclo.
 
-Implementación y límites en `REFRESH.md`.
+Nuestra limpieza usa chunks 64×64×16 y edad por chunk, sólo para chunks
+tocados. Detalle en `REFRESH.md`.
 
 ## 7. qué cambia en nuestro plan
 

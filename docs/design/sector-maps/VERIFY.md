@@ -52,9 +52,10 @@ manifiesto; `diff` no los compara porque no son contenido.
 | R.1 | servidor compila con el reset | **ok** | `cmake --build ... --target crystalserver`, MSVC 19.44 |
 | R.2 | flag OTBM Refresh se lee y se escribe en el live | **ok** | `OTBM_TILEFLAG_REFRESH` / `packTileFlags` bit 5 |
 | R.3 | snapshot de tile base | **ok** | `SectorStore::captureTile` / `restoreTile` |
-| R.4 | ciclo por cilindros 32×32×16 | **ok** | `RefreshManager::process` |
-| R.5 | cursor persistente | **ok** | `world/<map>-refresh.state` |
-| R.6 | runtime con jugador | **no ejecutado** | no se levanta Crystal en esta sesión |
+| R.4 | limpieza por chunks 64×64×16, sólo tocados | **ok** | `RefreshManager::process` / `touch` |
+| R.5 | edad persistente por chunk | **ok** | `world/<map>-refresh.state` |
+| R.6 | casas map-owned con migración | **ok** | `toggleMapOwnsHouseItems`, `world/<map>-houses.migrated` |
+| R.7 | runtime con jugador | **no ejecutado** | no se levanta Crystal en esta sesión |
 
 Tiles refreshable en el mundo de referencia: **8** (en el 7.7 original,
 694,625). El operador debe marcarlos con el brush `Refresh`; sin marcas el

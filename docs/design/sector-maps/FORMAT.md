@@ -344,3 +344,9 @@ world-swap/
   desde el editor escribe solo la base.
 - el swap (`world-swap/`) es caché: se puede borrar con el servidor apagado
   sin perder datos.
+- casas: con `toggleMapOwnsHouseItems = true` el live guarda también los
+  house tiles (como el `map/` original) y `tile_store` deja de ser la fuente
+  del contenido. Los metadatos de casa siguen en la base de datos.
+- limpieza: `RefreshManager` opera por chunks 64×64×16 y edad desde el último
+  cambio, no por un barrido global de todo el mapa. Solo los chunks tocados
+  son candidatos.
