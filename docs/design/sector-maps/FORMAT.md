@@ -25,12 +25,21 @@ world/
   world-waypoint.xml
   export/
     world.otbm                  export monolítico (artefacto, no fuente)
+  world-live/                   SOLO servidor: delta de jugadores (= map/ del 7.7)
+    patches/                    futuro: parches aplicados al live, nunca a la base
+  world-swap/                   SOLO servidor: eviction de sectores (= .swp del 7.7)
 ```
 
 Reglas:
 
-- `sectors/` contiene páginas base. El overlay de mutaciones del servidor
-  (`<map>-sectors/`) es otra cosa y no se mezcla.
+- `sectors/` es la base inmutable, equivalente a `origmap/` del 7.7. El
+  servidor la lee y nunca la escribe.
+- `world-live/` es el equivalente a `map/`: cambios de jugadores, solo lo
+  escribe el servidor, por sector. No se mezcla con la base ni con el editor.
+- `world-swap/` es el equivalente a los `.swp`: sectores sacados de memoria.
+  Se borra al limpiar; no es fuente de verdad.
+- `world-live/patches/` se aplica después de base + live y nunca a la base
+  (`cannot patch ORIGMAP`). Fuera de S1/S2.
 - Un archivo ausente en `sectors/` significa página vacía. No se escriben
   páginas sin tiles.
 - `export/` se puede borrar sin perder datos.
@@ -303,8 +312,35 @@ modificadas y sidecars cambiados. Es la herramienta de review del flujo.
   abrir el bundle.
 - El servidor S1 detecta `world.sectors.json` al lado de `world.otbm`;
   `toggleSectorMapLoad` permite forzar el monolítico.
-- `world-sectors/` (overlay de mutaciones) se renombra a `world-dirty/` en S1,
+- `world-sectors/` (overlay de mutaciones) se renombra a `world-live/` en S1,
   leyendo el nombre viejo si el nuevo no existe. No se mueve nada
   automáticamente en el primer arranque.
 - El bundle no cambia IDs de ítems, atributos ni casas: no hay migración de
   contenido, solo de layout.
+
+## 11. live del servidor
+
+Equivalente a `map/` + `map.dat` + `.swp` del 7.7, con la base intacta.
+
+```
+world-live/
+  00996-00984-07.otbms        sector 32×32 modificado (x/32, y/32, z)
+  patches/                    opcional, futuro
+world-swap/
+  00996-00984-07.swp          sector fuera de memoria (S3)
+```
+
+- unidad de archivo del live: 32×32 tiles por piso, como el `.sec` original;
+  una página base 256×256 contiene 8×8 sectores 32×32.
+- el runtime de CrystalServer sigue con `MapSector` 16×16; al guardar, los
+  cuatro sectores 16×16 se agrupan en un archivo 32×32.
+- escritura: temp + rename por archivo; el live no tiene manifiesto global.
+- arranque: base primero, live encima por coordenada; si el live no existe,
+  se crea vacío y solo se llena con cambios. No se copia la base completa
+  (divergencia deliberada del 7.7, que copiaba 9,873 archivos).
+- un sector live vacío se borra, igual que un `.sec` vacío no se escribe.
+- `patches/` se aplica después de base + live. Nunca toca `sectors/`.
+- el editor no abre `world-live/` salvo una vista/merge explícita; guardar
+  desde el editor escribe solo la base.
+- el swap (`world-swap/`) es caché: se puede borrar con el servidor apagado
+  sin perder datos.

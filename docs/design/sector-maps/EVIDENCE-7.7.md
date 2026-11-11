@@ -1,0 +1,134 @@
+# EVIDENCE — el modelo de dos datasets del servidor 7.7
+
+Fuente local: `C:\Users\user\Downloads\tibia-game.tarball`, servidor 7.7
+(fechas 21-05-2006). No se copia contenido al repo; solo rutas, conteos,
+formato y strings del binario.
+
+## 1. configuración
+
+`.tibia`:
+
+```
+MAPPATH     = "/game/map"
+ORIGMAPPATH = "/game/origmap"
+DATAPATH    = "/game/dat"
+SAVEPATH    = "/game/save"
+```
+
+Dos directorios de mapa, no uno.
+
+## 2. contenido
+
+| directorio | archivos | formato | rol |
+|---|---|---|---|
+| `map/` | 9,873 `.sec` | texto 7.7, cabecera `# Data for sector X/Y/Z`, claves `x-y` sin padding | copia viva que el servidor lee y reescribe |
+| `origmap/` | 9,873 `.sec` | texto, cabecera `# Sector File`, claves `00-00` con padding | base prístina, nunca se parchea |
+| `map.bak/` | 9,478 `.sec` | binario 7.5, nombre hex de 7 caracteres, 12,288 B | backup previo al cambio de formato 7.55 |
+| `save/` | `game.pid` | — | estado de proceso |
+| `dat/` | `map.dat`, `mem.dat`, `houses.dat`, `owners.dat`, `moveuse.dat`, `circles.dat`, `houseareas.dat`, `objects.srv`, `conversion.lst` | texto/binario | metadatos globales, no sectores |
+
+`dat/map.dat`:
+
+```
+SectorXMin =  996
+SectorXMax = 1043
+SectorYMin =  984
+SectorYMax = 1031
+SectorZMin =    0
+SectorZMax =   15
+RefreshedCylinders = 8
+NewbieStart / VeteranStart
+Mark = ("Thais",[32369,32215,7]) ...
+Depot = (0,"Thais",1000) ...
+```
+
+`dat/mem.dat`:
+
+```
+Objects   = 33554432
+CacheSize = 20971520
+```
+
+## 3. diferencia entre base y vivo
+
+Comparación de los 9,873 pares `(map, origmap)`:
+
+- 2,612 sectores distintos.
+- 55,735 tiles distintos.
+- las diferencias son ítems agregados, por ejemplo:
+  - `353` → `353, 3559`
+  - `354` → `354, 3376`
+  - `799, 4636` → `799, 4636, 3270, 3562`
+
+Eso es exactamente el rastro de jugadores: drops, cuerpos, objetos movidos.
+`map/` es la copia mutable; `origmap/` queda intacta.
+
+## 4. strings del binario `bin/game`
+
+```
+origmappath
+InitSector: Sektor %d/%d/%d existiert schon.
+SwapSector: Es kann kein Sektor ausgelagert werden.
+Lagere Sector %d/%d/%d ein...
+UnswapSector: Sektor %d/%d/%d ist nicht ausgelagert.
+DeleteSwappedSectors: Unterverzeichnis %s nicht gefunden
+LoadSector: Kann Datei "%s" nicht lesen.
+LoadMap: Unterverzeichnis %s nicht gefunden
+SaveSector: Sektor %d/%d/%d ist leer.
+SaveSector: Kann Datei %s nicht schreiben.
+SaveMap: Karte wird schon gespeichert.
+RefreshSector: Fehler beim Auslesen der Daten (%s).
+PatchSector: Fehler %d beim Umbenennen von %s.
+%s/%08ld.swp
+%d-%d-%d.sec
+%s/%04u-%04u-%02u.sec
+%s/%04u-%04u-%02u.sec~
+cannot patch ORIGMAP
+%s/map.dat
+ApplyPatch / ApplyPatches
+Patche kompletten Sektor %d/%d/%d ...
+Patche Teile von Sektor %d/%d/%d (Patch %d) ...
+user werden nicht gepatcht.
+LoadSectorOrder / ProcessLoadSectorOrder
+```
+
+Lectura:
+
+- `InitSector` crea/inicializa un sector en el mapa vivo si no existe.
+- `LoadSector` lee de `map/`; `SaveSector` escribe con temp `~`.
+- `SwapSector`/`UnswapSector` mueven sectores a `%s/%08ld.swp` y los
+  devuelven; `DeleteSwappedSectors` limpia.
+- `PatchSector`/`ApplyPatches` aplican parches al mapa vivo. El string
+  `cannot patch ORIGMAP` confirma que la base no se toca.
+- `LoadSectorOrder` permite cargar sectores en un orden explícito (patches,
+  puertas, dependencias).
+
+## 5. geometría
+
+- `map.dat`: 48×48×16 sectores posibles (36,864), 9,873 existentes.
+- sector = 32×32 tiles por piso, nombre `%04u-%04u-%02u.sec`
+  (x/32, y/32, z). Ejemplo: `0996-0984-07` cubre x 31,872..31,903,
+  y 31,488..31,519, piso 7.
+- rango del mundo 7.7: x 31,872..33,408, y 31,488..33,024 (1,536×1,536).
+- cliente: automapa en archivos de 256×256 por piso, `xxxyyyzz.map`.
+
+## 6. qué cambia en nuestro plan
+
+1. El bundle es la **base** (`origmap`), inmutable. El servidor nunca escribe
+   en `sectors/`; solo lee.
+2. El servidor tiene un **live** propio (`map`), separado:
+   `world-live/`, por sector, con escritura temp + rename. Nuestro
+   `SectorStore` ya es ese delta; falta el nombre y el tamaño de archivo.
+3. El live se puede escribir por sector 32×32 como CipSoft, aunque el runtime
+   de CrystalServer siga usando `MapSector` 16×16. Una página base 256×256
+   contiene 8×8 sectores 32×32.
+4. La eviction (S3) usa `world-swap/*.swp`, equivalente a `%08ld.swp`, y se
+   borra al cerrar/limpiar.
+5. Los parches (`world-live/patches/*.dat`) se aplican **después** de base +
+   live y **nunca** a la base. Quedan fuera de S1/S2; son una entrega aparte.
+6. El editor abre la base. Ver el live es una vista/merge explícito, no un
+   guardado implícito. El mapper no debe pisar datos de jugadores por abrir
+   un mapa.
+7. `map.dat` (bounds, starts, marks, depots) es metadato global: bounds y
+   descripción viven en el manifiesto; starts/marks/depots son config del
+   servidor, no del bundle.

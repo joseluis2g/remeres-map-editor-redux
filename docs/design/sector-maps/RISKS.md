@@ -30,7 +30,7 @@ rendimiento. Probabilidad: alta/media/baja.
 | R23 | split necesita el buffer de 190 MB + rangos de áreas | C | baja | rangos por área (171k ≈ 2 MB); buffer único como hoy; opción de streaming futuro | medir pico de RSS del CLI |
 | R24 | páginas con distinta versión de ítems | A | baja | validar `items.major/minor` por página; rechazar mezcla | página con versión alterada |
 | R25 | manifiesto con páginas duplicadas o base inválida | B | media | V2/V3 en `verify`; el loader rechaza duplicados | manifiesto manipulado |
-| R26 | colisión `world-sectors/` (overlay) vs `sectors/` (páginas) | C | alta | renombrar overlay a `world-dirty/` en S1 con lectura compat; documentar | deploy con overlay existente |
+| R26 | colisión `world-live/` (live) vs `sectors/` (páginas base) | C | alta | renombrar overlay a `world-live/` en S1 con lectura compat; documentar | deploy con overlay existente |
 | R27 | CI no puede usar el mundo real (tamaño/licencia) | C | media | fixtures chicos versionados + job opcional con el mapa local | CI verde sin el mundo; job manual documentado |
 | R28 | datos de fusion32 tienen restricción legal (HTTP 451) | C | media | usar solo documentación pública; no vendorizar código decompilado | revisión de fuentes en `ANALYSIS.md` §6 |
 | R29 | varias pestañas de mapa compiten por el presupuesto | C | media | presupuesto global repartido; LRU entre mapas; mínimo por mapa | abrir 3 bundles y medir |
@@ -38,6 +38,10 @@ rendimiento. Probabilidad: alta/media/baja.
 | R31 | `getTile` devuelve null en página ausente y una herramienta lo lee como vacío | B | alta | aserción en Debug; API de stream obligatoria; auditoría de call sites | grep de `getTile(` + tests de paridad |
 | R32 | spawn con centro en una página y criaturas en la vecina (radio hasta 30) | B | alta | materializar criaturas por área con índice criatura→página, no por página de tile | fixture de spawn en el seam |
 | R33 | cambio de `width/height` invalida páginas fuera del nuevo límite | C | baja | manifest+props actualizan límites; páginas fuera quedan hasta el próximo save | cambiar propiedades y guardar |
+| R34 | confundir base con live y guardar jugadores dentro del bundle base | A | alta | base `sectors/` de solo lectura; live `world-live/` separado; hash de base verificado tras cada save | hash base antes/después de boot+save |
+| R35 | el editor abre `world-live/` y pisa la base al guardar | A | media | editor abre solo la base; ver el live es una vista/merge explícita, nunca un save implícito | abrir bundle + live y guardar, hash base intacto |
+| R36 | migrar el live de 16×16 a archivos 32×32 mezcla formatos | B | media | leer 16×16 viejo si falta el 32×32; escribir siempre 32×32; marcar versión en el archivo | fixture con live 16×16 y boot nuevo |
+| R37 | `world-swap/` tratado como fuente de verdad | A | baja | swap es caché; se borra al limpiar; no se versiona ni se copia | borrar swap y reiniciar |
 
 ## matriz de verificación
 

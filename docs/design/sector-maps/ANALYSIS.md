@@ -164,6 +164,7 @@ Método: parser de nodos OTBM sobre el gzip descomprimido, agregando cada
 | fuente | dato | uso en el plan |
 |---|---|---|
 | CipSoft 7.x, servidor (fusion32/tibia-game) | `TSector` 32×32 por piso; matriz 3D; `STATUS_FREE/LOADED/SWAPPED`; swap LRU a `.swp`; `.dat` como parche; pool de objetos | define sector lógico, dirty set y swap futuro |
+| CipSoft 7.7 local (`tibia-game.tarball`) | `MAPPATH`/`ORIGMAPPATH`; 9,873 `.sec` en cada uno; 2,612 sectores y 55,735 tiles distintos; `SaveSector` temp `~`; `cannot patch ORIGMAP` | modelo base/live y límites de escritura |
 | CipSoft 7.x, cliente | automapa en archivos de 256×256 por piso, nombre `xxxyyyzz.map` (x/256, y/256, z) | define cuadrante y nombre de página |
 | 7.5 binario | `XXXYYYZ.sec`, coordenadas de sector en hex, 32×32 | referencia de nomenclatura |
 | 7.7 texto | `XXXX-YYYY-ZZ.sec`, decimal, 32×32 | referencia de nomenclatura |
@@ -173,8 +174,11 @@ Método: parser de nodos OTBM sobre el gzip descomprimido, agregando cada
 
 Nota de evidencia: `fusion32/tibia-game` responde HTTP 451 desde esta
 máquina (código decompilado de CipSoft). Los datos usados vienen de la
-documentación pública del repo, del README del converter y de los hilos de
-OTLand citados arriba; no se vendoriza código decompilado.
+documentación pública del repo, del README del converter, de los hilos de
+OTLand y del tarball local del servidor 7.7 que el operador tiene en
+`C:\Users\user\Downloads\tibia-game.tarball`. No se vendoriza código
+decompilado ni datos del juego en el repo; el detalle está en
+`EVIDENCE-7.7.md`.
 
 ## 7. hallazgos que cambian el diseño
 
@@ -205,7 +209,13 @@ OTLand citados arriba; no se vendoriza código decompilado.
    T5/T6; el manifiesto y las páginas usan el mismo helper.
 10. **Hay colisión de nombres.** El servidor ya usa `<map>-sectors/` para
    mutaciones. Las páginas base van en `sectors/` y conviene renombrar el
-   overlay a `<map>-dirty/` con compatibilidad de lectura.
+   overlay a `world-live/` con compatibilidad de lectura.
+11. **La base y el live son datasets distintos, no dos formatos del mismo
+   archivo.** El 7.7 guarda la base prístina en `origmap/` y la copia viva en
+   `map/`; el servidor escribe solo la segunda (`cannot patch ORIGMAP`). El
+   bundle es la base; el live del servidor va aparte, y el editor no lo pisa
+   al guardar. `SectorStore` ya implementa el delta; falta el nombre, el
+   tamaño de archivo 32×32 y el swap `.swp`.
 
 ## 8. preguntas abiertas para el operador
 

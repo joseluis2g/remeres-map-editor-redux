@@ -18,9 +18,14 @@ Tres grids convivieron en CipSoft y conviene no confundirlos:
 
 | grid | tamaño | uso original | uso acá |
 |---|---|---|---|
-| sector de servidor | 32×32 por piso | unidad de swap/LRU (`.sec`/`.swp`) | unidad lógica de runtime |
-| cuadrante de automapa | 256×256 por piso | archivo `xxxyyyzz.map` del cliente | unidad de archivo/página |
+| sector de servidor | 32×32 por piso | `.sec` de `origmap/` y `map/`, swap `.swp` | unidad lógica de runtime y archivo del live |
+| cuadrante de automapa | 256×256 por piso | archivo `xxxyyyzz.map` del cliente | unidad de archivo/página de la base |
 | chunk de render | 16×16 | — | caché VBO del editor |
+
+La base y el live son datasets distintos, como en el 7.7: `origmap/` es la
+base prístina y `map/` la copia viva de jugadores. Acá la base es el bundle de
+páginas 256×256 y el live del servidor es `world-live/` con archivos 32×32.
+El detalle está en `EVIDENCE-7.7.md`.
 
 El editor ya está alineado a 256: el loader agrupa áreas en bloques de
 256×256 (`source/io/iomap_otbm.cpp:500`) y el writer emite áreas con base
@@ -37,11 +42,12 @@ Datos del mundo de referencia (`server/data-global/world/world.otbm`,
 - tiles por página: mediana 7,024, media 16,136, máx 65,536.
 - 42 cuadrantes usan los 16 pisos; 25 usan uno solo.
 
-32×32 como unidad de archivo daría ~19k archivos y obligaría a leer cientos
-de páginas por viewport; 256 es el punto donde archivo, página residente y
-bloque del loader coinciden. OTBM se mantiene: cero migración de ítems,
-atributos, casas ni zonas, y cualquier herramienta existente puede abrir una
-página suelta porque es un OTBM válido.
+32×32 como unidad de archivo de la base daría ~19k archivos y obligaría a
+leer cientos de páginas por viewport; 256 es el punto donde archivo, página
+residente y bloque del loader coinciden. El live del servidor sí usa 32×32
+porque es la unidad de escritura de jugadores y el original. OTBM se mantiene:
+cero migración de ítems, atributos, casas ni zonas, y cualquier herramienta
+existente puede abrir una página suelta porque es un OTBM válido.
 
 ## decisiones
 
@@ -78,16 +84,20 @@ página suelta porque es un OTBM válido.
 - **sector**: 32×32 tiles, unidad histórica de CipSoft; una página = 8×8
   sectores.
 - **celda**: 64×64 tiles del `SpatialHashGrid`; una página = 4×4 celdas.
-- **overlay**: `world-sectors/` del servidor (mutaciones de jugadores). No es
-  el bundle y no se mezcla con las páginas base.
+- **overlay / live**: `world-live/` del servidor (mutaciones de jugadores),
+  equivalente a `map/` del 7.7. No es el bundle y no se mezcla con las páginas
+  base (`origmap/`).
 
 ## orden de lectura
 
 1. `ANALYSIS.md` — flujo actual, consumidores, datos medidos, referencia
    histórica.
-2. `FORMAT.md` — layout, manifiesto, página, protocolo de commit, CLI.
-3. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
-4. `RISKS.md` — registro de riesgos y criterios de abandono.
+2. `EVIDENCE-7.7.md` — modelo base/live del servidor original, con conteos y
+   strings del binario.
+3. `FORMAT.md` — layout, manifiesto, página, protocolo de commit, CLI.
+4. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
+5. `RISKS.md` — registro de riesgos y criterios de abandono.
+6. `VERIFY.md` — evidencia de ejecución.
 
 ## invariantes
 
@@ -120,4 +130,8 @@ página suelta porque es un OTBM válido.
 - no reemplazar OTBM por un binario nuevo en este pase.
 - no swap a disco en el editor v1.
 - no eviction de páginas en el servidor en la primera entrega.
+- no parches de mapa (`map.dat`) en S1/S2: se diseñan después, siempre sobre
+  `world-live/`, nunca sobre la base.
+- no abrir `world-live/` desde el editor en v1: la base es la fuente de
+  autoría; ver el live es una vista/merge explícita posterior.
 - no tocar cliente ni AAC: el cliente recibe el mundo por red y no lee mapas.

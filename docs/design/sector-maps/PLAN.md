@@ -345,15 +345,22 @@ Pasos:
 
 1. `io/iomapsectorbundle.{hpp,cpp}`: leer manifiesto (nlohmann-json), cargar
    `world-global.otbm`, páginas en paralelo y sidecars; insertar en `Map`.
+   La base (`sectors/`) es de solo lectura: el servidor no la reescribe nunca.
 2. `Map::loadMap`: autodetectar `world.sectors.json`; config
    `toggleSectorMapLoad` (default true si existe bundle, fallback monolítico).
    Los custom maps se componen después de la base, igual que hoy
    (`Map::loadMapCustom`), con el offset aplicado al insertar.
-3. Mantener `SectorStore` (overlay) y renombrar su directorio a
-   `<map>-dirty/` con lectura compatible del viejo.
+3. Separar el live: `SectorStore` pasa a `world-live/` (lee el viejo
+   `<map>-sectors/` si el nuevo no existe). Unidad de archivo 32×32 por piso,
+   como el `.sec` original; los cuatro `MapSector` de 16×16 se agrupan al
+   escribir. El live nace vacío y solo guarda lo sucio; no se copia la base.
 4. Paridad: comparar contra el monolítico con un hash de mundo (tiles +
    house ids + zone links + towns + waypoints + spawn areas).
 5. Telemetría de boot: páginas, ms por etapa, RSS.
+6. Verificación de límites: hash del manifiesto y de `sectors/` sin cambios
+   después de boot + save + reinicio; solo `world-live/` cambia.
+7. Parches: `world-live/patches/` queda fuera de S1. Cuando entre, se aplica
+   después de base + live y nunca a `sectors/`.
 
 Aceptación:
 
@@ -361,6 +368,9 @@ Aceptación:
 - boot ≤ baseline monolítico en la máquina de referencia.
 - fallback `toggleSectorMapLoad=false` arranca el monolítico sin tocar datos.
 - overlay de mutaciones sigue funcionando sobre la base paginada.
+- hash de la base idéntico antes/después de un save; `world-live/` contiene
+  solo los sectores tocados.
+- borrar `world-live/` con el servidor apagado devuelve el mundo a la base.
 
 ---
 
@@ -386,6 +396,8 @@ Pasos:
 5. Pinning: criaturas, jugadores, ítems con decay, casas y zonas.
 6. Tests: caminata scripted por 20 cuadrantes, spawns, casas, pathfinding
    largo, server save.
+7. Eviction y `world-swap/` quedan para S3, no para S2. Los parches
+   (`world-live/patches/`) tampoco entran en S2.
 
 Aceptación:
 
@@ -419,7 +431,7 @@ explicada; cualquier crash de arranque.
 - `VERIFY.md` con una fila por métrica y comando.
 - Guía de operación: split, deploy, rollback, verify, diff.
 - Deuda explícita: swap a disco, eviction del servidor, mips de más
-  resolución, `world-dirty/` legacy.
+  resolución, `world-live/` legacy.
 - `check` sin drift contra los invariantes V1–V12 de este plan.
 
 ---
