@@ -115,7 +115,8 @@ puede contener tiles no refreshable con ítems de jugadores.
 1. marcar tiles con el brush `Refresh` (por ejemplo, una plaza con basura).
 2. `toggleMapRefresh = true`, `mapRefreshIntervalSeconds = 10`,
    `mapRefreshCylindersPerMinute = 1000` para no esperar.
-3. tirar un ítem y esperar el tick.
+3. tirar un ítem y esperar el tick, o forzar el barrido desde Lua:
+   `Game.forceMapRefresh(1000)`.
 4. verificar: el ítem desaparece, el tile vuelve al contenido base, el log
    muestra `[Refresh] reset ...`, y `world/<map>-refresh.state` avanza.
 5. con un jugador parado en el tile, el reset se saltea y se ve el aviso en
