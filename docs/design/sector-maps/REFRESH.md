@@ -142,6 +142,10 @@ tick:
 - el cursor persistente es una mejora; `mapRefreshPersistCursor = false` imita
   el reinicio de CipSoft.
 - `world-swap` (S3) todavía no existe.
+- modo retail `daily_server_save` (SS diario, ciudades con legacy 4×/día) no
+  implementado. La pieza que faltaba ya existe: `Game.isCityArea(x, y)` lee
+  la máscara del pack de sub-áreas, así que el modo es un filtro de política
+  sobre el mismo `RefreshManager`, no un sistema nuevo.
 
 ## 9. build
 
