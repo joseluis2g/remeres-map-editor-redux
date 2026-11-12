@@ -160,7 +160,8 @@ Estado real del servidor hoy:
   progreso en KV por personaje, recompensas (achievements 470/539, outfit
   Discoverer, títulos de mapa) y los opcodes 0xDD sub 1, 5, 10.
 - `data/scripts/discovery_geometry.lua` (1.05 MB) trae las huellas
-  generadas desde las mismas máscaras: 207 exactas + 69 aproximadas.
+  generadas desde las mismas máscaras: 204 exactas + 3 sub-áreas a mano
+  (537, 538, 539); el pack nuevo reproduce las 204 exactas.
 - el barrido es un `GlobalEvent` de 1 s por jugador y una búsqueda lineal
   sobre ~276 rectángulos por sub-área.
 
