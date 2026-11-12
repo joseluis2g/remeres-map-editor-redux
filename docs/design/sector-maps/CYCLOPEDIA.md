@@ -192,8 +192,24 @@ Lo que falta de discovery:
 
 - trigger en `Player::onCreatureMove` (hoy sigue el `GlobalEvent` de 1 s,
   ahora barato porque no recalcula si no hubo movimiento).
-- semántica fina de `status`/`progress` según la evidencia de wire.
 - decisión de producto sobre las 220 sub-áreas sin máscara.
+
+### evidencia de wire (cliente oficial 15.33)
+
+Corpus: 29 `.oxr` distintos, 684,987 records de servidor, 1,495 mensajes 0xDD.
+Detalle completo en `evidence/CYCLOPEDIA-WIRE-EVIDENCE.md`.
+
+| sub | qué manda el oficial | corrección aplicada |
+|---|---|---|
+| 1 DiscoveryData | dump completo en el login, no se reenvía al cambiar de área; `progress` 0-100 con **255 = sin progreso**; `status` 0 en 1,360 entradas | `progress = 255` y `status = 0` cuando no hay progreso |
+| 5 SetDiscoveryArea | único que dispara en transiciones, con `poiTarget = 7` y POIs absolutos | sin cambio |
+| 10 SetCurrentArea | **id de área principal** (24 Thais, 25 Venore), no de sub-área | se manda `def.mainArea` |
+| 11 SetExploringArea | `0` en 259/259 | se manda `0` en vez de la sub-área |
+| 0, 2, 9 | marcadores, raids y donaciones con ids de área principal | sin cambio |
+
+Pendiente de decidir: el oficial manda solo 8-9 áreas principales en el dump
+(5, 10, 18, 305, 329, 352, 466, 467, y 24 cuando hay progreso); nosotros
+mandamos las 26 con contenido. Es un superconjunto, no un error de formato.
 
 Los `minimap-32-*` son la base visual por sector; el cliente los revela al
 explorar. Reproducir el sombreado exacto no requiere datos del server, solo
