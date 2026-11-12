@@ -97,9 +97,10 @@ existente puede abrir una página suelta porque es un OTBM válido.
 3. `REFRESH.md` — floor reset: flag Refresh, cilindros, configuración y
    límites.
 4. `FORMAT.md` — layout, manifiesto, página, protocolo de commit, CLI.
-5. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
-6. `RISKS.md` — registro de riesgos y criterios de abandono.
-7. `VERIFY.md` — evidencia de ejecución.
+5. `CYCLOPEDIA.md` — ciudades, discovery, casas y assets del cliente moderno.
+6. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
+7. `RISKS.md` — registro de riesgos y criterios de abandono.
+8. `VERIFY.md` — evidencia de ejecución.
 
 ## invariantes
 
