@@ -162,8 +162,8 @@ Estado real del servidor hoy:
 - `data/scripts/discovery_geometry.lua` (1.05 MB) trae las huellas
   generadas desde las mismas máscaras: 204 exactas + 3 sub-áreas a mano
   (537, 538, 539); el pack nuevo reproduce las 204 exactas.
-- el barrido es un `GlobalEvent` de 1 s por jugador y una búsqueda lineal
-  sobre ~276 rectángulos por sub-área.
+- el barrido era un `GlobalEvent` de 1 s por jugador con búsqueda lineal
+  sobre ~276 rectángulos por sub-área (ver "implementado" abajo).
 
 Lo que falta, y es donde entra este pack:
 
@@ -175,6 +175,25 @@ Lo que falta, y es donde entra este pack:
    espera el cliente, y si `progress` es 0-100 o 0-7.
 4. cubrir las 220 sub-áreas sin máscara: o se marcan como no descubribles,
    o se les agrega caja a mano en el override.
+
+Implementado en esta ola:
+
+- `src/map/area/area_index.{hpp,cpp}`: carga `world-areas.json`, expande
+  páginas a `u16[65536]`, LRU de 64 páginas (8 MB), lookup O(1).
+- boot: `Game::setGameState(INIT)` carga el pack antes de los scripts.
+- Lua: `Game.getAreaId`, `Game.getAreaInfo`, `Game.isCityArea`.
+- `discovery_system.lua`: el tick sale temprano si el jugador no cambió de
+  tile, y `findSubarea` usa el índice como primera vía; la geometría de Lua
+  queda como respaldo para las 3 sub-áreas manuales y los pisos que el
+  override agrega.
+- config: `toggleAreaIndex = true`, `areaPackFile = "world-areas.json"`.
+
+Lo que falta de discovery:
+
+- trigger en `Player::onCreatureMove` (hoy sigue el `GlobalEvent` de 1 s,
+  ahora barato porque no recalcula si no hubo movimiento).
+- semántica fina de `status`/`progress` según la evidencia de wire.
+- decisión de producto sobre las 220 sub-áreas sin máscara.
 
 Los `minimap-32-*` son la base visual por sector; el cliente los revela al
 explorar. Reproducir el sombreado exacto no requiere datos del server, solo

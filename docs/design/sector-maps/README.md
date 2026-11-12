@@ -98,9 +98,12 @@ existente puede abrir una página suelta porque es un OTBM válido.
    límites.
 4. `FORMAT.md` — layout, manifiesto, página, protocolo de commit, CLI.
 5. `CYCLOPEDIA.md` — ciudades, discovery, casas y assets del cliente moderno.
-6. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
-7. `RISKS.md` — registro de riesgos y criterios de abandono.
-8. `VERIFY.md` — evidencia de ejecución.
+6. `LOADING-PERF.md` — baseline medido/derivado, catálogo de optimizaciones,
+   streaming del servidor y veredicto ECS.
+7. `PLAN.md` — olas, ramas, archivos, aceptación, gates.
+8. `RISKS.md` — registro de riesgos y criterios de abandono.
+9. `VERIFY.md` — evidencia de ejecución.
+10. `evidence/` — reportes de investigación crudos (servidor, wire).
 
 ## invariantes
 

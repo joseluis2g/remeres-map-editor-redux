@@ -199,6 +199,39 @@ descargar una página no pierda información. El save de spawns deja de
 escanear tiles: escribe desde el registro. Ese cambio es requisito de P2 y
 está detallado en `PLAN.md`.
 
+### 6.1 `world-areas.json` (pack de sub-áreas)
+
+Sidecar global, generado, no editable a mano. Es la huella de las sub-áreas
+de la Cyclopedia, derivada de las máscaras del cliente:
+
+```
+python mapeditor/tools/extract_cyclopedia.py --client <client> --out <tmp>
+python mapeditor/tools/build_area_pack.py \
+  --areas <tmp>/cyclopedia-areas.json \
+  --masks <tmp>/cyclopedia-area-masks.json --out <world-dir>
+```
+
+```
+{ "version": 1, "cell": 256,
+  "areas": [ { "id": 28, "main": 24, "name": "Thais City",
+               "city": true, "z": 7, "tiles": 15483 } ],
+  "pages": [ { "x": 32256, "y": 32000, "z": 7,
+               "runs": [x_local, y_local, length, area_id, ...] } ] }
+```
+
+- 204 áreas, 72 páginas, 59,627 runs, 807 KB, cero solapamientos.
+- `unique version = 1`; el servidor lo carga una vez al boot y lo indexa.
+- `area_id` es el id del cliente: es el que viaja en 0xDD.
+- `city` es una etiqueta de política (heurística por nombre) para el floor
+  reset; no cambia la geometría.
+- config: `toggleAreaIndex`, `areaPackFile` (default `world-areas.json`).
+- no entra en el bundle sectorizado: es un sidecar del mundo, igual que
+  `world-houses.idx`, y se regenera cuando cambia el cliente.
+- en el servidor: `src/map/area/area_index.*`, páginas expandidas a
+  `u16[65536]` con LRU de 64 páginas (8 MB), lookup O(1).
+- en Lua: `Game.getAreaId(x, y)`, `Game.getAreaInfo(id)`,
+  `Game.isCityArea(x, y)`.
+
 ## 7. protocolo de commit
 
 Un save no reescribe el bundle en sitio. Genera una generación nueva.

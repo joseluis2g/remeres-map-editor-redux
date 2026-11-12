@@ -64,8 +64,26 @@ Tiles refreshable en el mundo de referencia: **8** (en el 7.7 original,
 694,625). El operador debe marcarlos con el brush `Refresh`; sin marcas el
 sistema queda inerte.
 
-## límites conocidos de P1
+## área / Cyclopedia (sub-áreas)
 
+Máquina: dev workstation, Python 3.12, cliente 15.25 en `F:\open tibia`.
+Input: `assets/map-*.dat` + 204 `subarea-*.bmp.lzma`.
+
+| # | métrica | resultado | evidencia |
+|---|---|---|---|
+| A.1 | áreas del catálogo | **452** (28 roots, 424 sub-áreas) | `cyclopedia-areas.json` |
+| A.2 | máscaras decodificadas | **204**, todas z=7 | `cyclopedia-area-masks.json` |
+| A.3 | tiles de máscara | **1,853,097** en bbox 5,627,876 | suma de spans |
+| A.4 | solapamientos entre sub-áreas | **0** | chequeo tile a tile |
+| A.5 | centros de las 12 ciudades dentro de su máscara | **12/12** | Thais, Carlin, Venore, Ab'Dendriel, Kazordoon, Edron, Liberty Bay, Port Hope, Ankrahmun, Darashia, Svargrond, Yalahar |
+| A.6 | casas del mundo dentro de una máscara | **978/995** (98.3 %) | `world-house.xml` entryx/entryy |
+| A.7 | pack del servidor | **807,448 B**, 72 páginas, 59,627 runs | `world-areas.json` |
+| A.8 | servidor compila con `AreaIndex` | **ok** | `crystalserver_lib.lib`, MSVC 19.44, LTO |
+| A.9 | servidor linkea | **ok** | `bin/crystalserver.exe`, PE x64, contiene `[AreaIndex]` |
+| A.10 | boot con el pack | **no ejecutado** | no se levanta Crystal en esta sesión |
+| A.11 | discovery en cliente real | **no ejecutado** | requiere cliente + cuenta |
+
+## límites conocidos de P1
 - Los mips de minimapa no se generan en el CLI (necesitan la paleta de ítems
   del editor). Quedan para P2, como dice `PLAN.md`.
 - El CLI enlaza zlib por DLL en Windows. En la máquina de desarrollo hay que
