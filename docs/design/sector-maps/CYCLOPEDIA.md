@@ -47,6 +47,49 @@ probable de los layouts estáticos de casas; el número coincide exactamente con
 las 995 casas del mundo de referencia. Falta confirmar el schema de ítems
 antes de usarlo como fuente de contenido.
 
+### 1.1 máscaras de sub-área (geometría real)
+
+`map-*.dat` campo 3 trae un índice de MapFile:
+
+```
+MapFile {
+  uint32 type = 1;       // 0 = máscara de sub-área, 1 = satellite, 2 = minimapa 64x64
+  Position position = 2; // esquina superior izquierda en coordenadas de mundo
+  string file = 3;
+  uint32 width = 4;
+  uint32 height = 5;
+  uint32 subarea = 6;    // solo type 0
+}
+```
+
+Medido en el cliente 15.25: 1,097 entradas, 204 de tipo 0, 698 de tipo 1,
+195 de tipo 2. Las 204 máscaras están todas en `z = 7` (superficie) y cubren
+1,853,097 tiles dentro de un bbox de 5,627,876. Son el polígono de cada
+sub-área, no solo un centro.
+
+Formato del raster `.bmp.lzma`: 32 bytes de cabecera del asset, después el
+bloque LZMA1 de 13 bytes (props, `u32` tamaño de diccionario, `u64` tamaño
+descomprimido) y después el stream crudo. El BMP es 32 bpp; un píxel no-cero
+es área. Las filas vienen de abajo hacia arriba, así que la fila de mundo
+`y` es `height - 1 - row`.
+
+Validación ejecutada:
+
+- los centros de las 12 ciudades clásicas caen dentro de una máscara con su
+  propio nombre: Thais City, Carlin City, Venore City, Ab'Dendriel City,
+  Kazordoon Surroundings, Edron Castle, Liberty Bay City, Port Hope City,
+  Ankrahmun City, Darashia City, Svargrond City, Yalahar Centre.
+- 978 de las 995 casas del mundo de referencia tienen su `entryx/entryy`
+  dentro de una máscara (98.3 %). Las 17 restantes son casas nuevas o de
+  borde fuera del catálogo 15.25.
+
+Cobertura: 204 de las 424 sub-áreas. Las 220 sin máscara son en su mayoría
+POIs, cuevas y sub-zonas sin huella propia en superficie.
+
+Consecuencia: la máscara ciudad/no-ciudad y el catálogo de discovery no hay
+que autorarlos. Salen del asset. Lo que falta es la política (qué área es
+ciudad, qué cuenta como descubierta) y el estado por personaje.
+
 ## 2. herramienta de extracción
 
 ```
@@ -59,35 +102,82 @@ Genera:
 
 - `cyclopedia-areas.json`: 452 áreas, jerarquía, centros, flags, parents.
 - `static-map.json`: 995 entradas con id, posición, tamaño y bytes de objetos.
+- `cyclopedia-area-masks.json`: 204 máscaras georreferenciadas como spans
+  horizontales, 1.85M tiles, 603 KB.
+
+Después, el pack que consume el servidor:
+
+```
+python mapeditor/tools/build_area_pack.py \
+  --areas <out>/cyclopedia-areas.json \
+  --masks <out>/cyclopedia-area-masks.json \
+  --out <out>
+```
+
+Produce `world-areas.json` (804 KB medidos):
+
+```
+{ "version": 1, "cell": 256,
+  "areas": [ { "id": 28, "main": 24, "name": "Thais City",
+               "city": true, "z": 7, "tiles": 15483 } ],
+  "pages": [ { "x": 32256, "y": 32000, "z": 7,
+               "runs": [x_local, y_local, length, area_id, ...] } ] }
+```
+
+- 72 páginas de 256×256, 59,627 runs, 1,853,097 tiles.
+- cero solapamientos entre sub-áreas (verificado tile a tile).
+- 18 sub-áreas quedan marcadas `city` por nombre (City, Castle, Centre,
+  Town, Village). Es heurística de arranque, no política: el operador la
+  cura con una lista.
+- lookup: página → array plano de runs; expandir a grilla `u16[65536]` da
+  O(1) por tile. 128 KB por página expandida.
 
 Los assets son propiedad de CipSoft. El JSON extraído es material derivado:
-guardalo local, nunca lo commitees ni lo publiques. La herramienta y el
-schema sí se pueden versionar.
+guardalo local, nunca lo commitees ni lo publiques. Las herramientas y los
+schemas sí se pueden versionar.
 
 ## 3. qué se puede construir
 
 ### ciudades y refresh
 
-- las 28 regiones/ciudades dan nombres y centros; sirven para clasificar
-  ciudad vs no-ciudad.
-- no dan polígonos ni lista de sectores. Para una máscara de ciudad hacen
-  falta los `Fields`/`houseareas` del 7.7, las PZ/towns del mapa, o polígonos
-  autorados.
+- 18 sub-áreas con huella urbana; 978 de las 995 casas caen dentro de una
+  máscara, 1,853,097 tiles cubiertos.
 - con esa máscara se puede implementar el modelo retail 2019+:
   - ciudades: refresh legacy rodante (4×/día, 6 h).
   - resto: refresh diario en el server save.
   - casas: nunca reset.
-- el asset no dice la política del server; solo los nombres/áreas.
+- el asset no dice la política del server; solo los nombres/áreas. La lista
+  `city` es heurística y se cura aparte.
+- la máscara es de superficie (`z = 7`) y se aplica a todos los pisos por
+  x/y: el subsuelo de Thais sigue siendo Thais.
 
 ### Cyclopedia Map / discovery
 
-- el asset define el **catálogo** de áreas, no el estado descubierto por
-  personaje.
-- el discovery es progreso: bits por área/sector, persistencia, protocolo y
-  UI. Es un subsistema aparte, no sale del `map-*.dat`.
-- los `minimap-32-*` son la base visual por sector; el cliente los revela al
-  explorar. Para reproducir discovery hace falta decidir el criterio
-  (sector visitado, área visitada, evento) y el opcode.
+Estado real del servidor hoy:
+
+- `data/scripts/discovery_system.lua` ya implementa el flujo completo:
+  entrada a sub-área activa discovery, 7 puntos de vista por sub-área,
+  progreso en KV por personaje, recompensas (achievements 470/539, outfit
+  Discoverer, títulos de mapa) y los opcodes 0xDD sub 1, 5, 10.
+- `data/scripts/discovery_geometry.lua` (1.05 MB) trae las huellas
+  generadas desde las mismas máscaras: 207 exactas + 69 aproximadas.
+- el barrido es un `GlobalEvent` de 1 s por jugador y una búsqueda lineal
+  sobre ~276 rectángulos por sub-área.
+
+Lo que falta, y es donde entra este pack:
+
+1. mover el lookup a C++ con `world-areas.json`: O(1) por tile en vez de
+   276 rectángulos por segundo por jugador.
+2. disparar en `Player::onCreatureMove` en vez de un timer de 1 s.
+3. decidir el criterio de descubrimiento con la evidencia de wire real
+   (`evidence/CYCLOPEDIA-WIRE-EVIDENCE.md`): qué manda el cliente, qué
+   espera el cliente, y si `progress` es 0-100 o 0-7.
+4. cubrir las 220 sub-áreas sin máscara: o se marcan como no descubribles,
+   o se les agrega caja a mano en el override.
+
+Los `minimap-32-*` son la base visual por sector; el cliente los revela al
+explorar. Reproducir el sombreado exacto no requiere datos del server, solo
+el estado de discovery.
 
 ### casas
 
@@ -99,10 +189,11 @@ schema sí se pueden versionar.
 ## 4. qué no está en estos assets
 
 - estado de discovery por jugador.
-- polígonos de ciudad o de área.
-- política de refresh del servidor.
+- política de refresh del servidor y qué área es ciudad.
 - dueños, rentas o subastas de casas.
 - datos de spawns, zonas o waypoints del server.
+- huella de las 220 sub-áreas sin máscara (cuevas, POIs).
+- semántica exacta de `status`/`progress`/`poiTarget` en 0xDD.
 
 ## 5. relación con el trabajo de sectores
 
@@ -115,10 +206,10 @@ schema sí se pueden versionar.
 ## 6. siguiente paso recomendado
 
 1. validar `staticmapdata` contra las 995 casas (id, centro, tamaño).
-2. construir una máscara ciudad/no-ciudad con áreas + PZ/towns + 7.7
-   `houseareas`; guardarla como sidecar, no dentro del OTBM.
-3. implementar `mapRefreshMode`:
-   - `legacy_rolling` (7.7, actual)
-   - `retail_daily` (SS diario, ciudades con legacy)
-4. separar el discovery de la Cyclopedia en su propio SPEC: sectores
-   visitados, persistencia por personaje, opcode y UI.
+2. `AreaIndex` en C++: cargar `world-areas.json`, expandir páginas a
+   `u16[65536]` con LRU, lookup O(1), hook en `Player::onCreatureMove`.
+3. `mapRefreshMode`: `legacy_rolling` (7.7, actual) y `retail_daily`
+   (SS diario, ciudades con legacy), con la máscara `city` del pack.
+4. reemplazar la geometría aproximada de Lua por el pack y borrar el
+   `GlobalEvent` de 1 s cuando el hook C++ esté en su lugar.
+5. decidir las 220 sub-áreas sin máscara y la política de pisos.
