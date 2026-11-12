@@ -13,8 +13,10 @@ Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
   `21-4: Refresh, Content={351}`.
 - `map/`: 694,625 tiles con `Refresh`; `origmap/`: 694,421.
 - `map.dat`: `RefreshedCylinders = 8` por minuto.
-- cilindro = 32×32×16; cursor `RefreshX`/`RefreshY`, x-rápido.
-- 48×48 columnas = 2,304 cilindros; 8/min = **288 min = 4.8 h** por ciclo.
+- cilindro = 32×32×16 (inferido por el timing); cursor `RefreshX`/`RefreshY`,
+  x-rápido.
+- 48×48 columnas = 2,304 cilindros; 8/min = **288 min = 4.8 h** por ciclo
+  (cálculo, no un valor impreso por el server).
 - el tick de ~1 minuto está en el código, no en la configuración.
 - `RefreshSector`, `SectorRefreshable`, `Refreshe Sektor` y `RefreshMap` en
   `bin/game`.
@@ -27,7 +29,9 @@ Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
 
 La cifra de ~100 h de la decompilación es el bug del cursor inicial
 (`RefreshX/RefreshY` en `INT_MAX`), no el ciclo real. Tibia moderna hace 4
-floor resets por día (cada 6 h).
+floor resets por día (cada 6 h): son **4 resets, no 4 pisos**; "floor reset" es
+el reset del estado del mapa. No tengo el código moderno para confirmar si
+cambió el algoritmo.
 
 ## 2. qué hacemos
 

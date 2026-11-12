@@ -134,22 +134,41 @@ Lectura:
 |---|---|---|
 | `RefreshedCylinders` | 8 por minuto | `dat/map.dat` (config) |
 | tick del refresh | ~1 minuto | código (no está en `.tibia` ni `map.dat`) |
-| cilindro | 32×32 tiles × 16 pisos | código |
+| cilindro | 32×32 tiles × 16 pisos (inferido) | código |
 | columnas del mundo 7.7 | 48×48 = 2,304 | bounds 996..1043 / 984..1031 |
-| ciclo completo | 2,304 / 8 = 288 min = 4.8 h | cálculo |
+| ciclo completo | 2,304 / 8 = 288 min = 4.8 h (inferido) | cálculo |
 | primer sector tras boot | minutos | cursor `RefreshX/RefreshY` |
 | bug de la decompilación | cursor en `INT_MAX` → ~100 h hasta el primero | hilo OTLand |
-| Tibia moderna | 4 floor resets por día = cada 6 h | TibiaWiki |
+| Tibia moderna | 4 floor resets por día = cada 6 h (4 resets, no 4 pisos) | TibiaWiki |
 
-Si el barrido fuera por sector 32×32×1 en vez de por columna, los 9,873
-sectores existentes tardarían 9,873 / 8 = 20.6 h; la observación de ~4 h por
-tile confirma que el cilindro es la columna completa de 16 pisos.
+### qué es hecho y qué es inferencia
 
-Sólo se refrescan los tiles con el flag: 694k de ~10M. El resto del mapa no
-se toca aunque pase el ciclo.
+Hecho, con evidencia local:
 
-Nuestra limpieza usa chunks 64×64×16 y edad por chunk, sólo para chunks
-tocados, con retención default de 24 h. Detalle y comparación en `REFRESH.md`.
+- `map.dat` trae `RefreshedCylinders = 8` y los bounds 996..1043 / 984..1031.
+- el flag `Refresh` está en 694,421 tiles de `origmap` y 694,625 de `map`.
+- `bin/game` contiene `refreshedcylinders`, `RefreshSector`, `SectorRefreshable`
+  y `RefreshMap`.
+- el hilo de OTLand reporta ~4 h por tile y documenta el cursor
+  `RefreshX/RefreshY` y el bug de las ~100 h.
+
+Inferencia:
+
+- que el cilindro sea la columna completa 32×32×16. El timing lo sostiene:
+  2,304 columnas / 8 por minuto = 4.8 h, cerca de las ~4 h observadas. Si
+  fuera un sector 32×32×1, los 9,873 sectores existentes tardarían 20.6 h.
+  El texto citado no define explícitamente la altura del cilindro; para
+  confirmarlo al 100 % hay que leer `map.cc` de la decompilación de fusion32.
+- el ciclo de 4.8 h es el cálculo con esos números, no un valor impreso por el
+  servidor.
+
+Tibia moderna: la única fuente es TibiaWiki ("4 floor resets per day"). No
+tengo código del servidor moderno para verificar si el algoritmo cambió. "Floor
+reset" significa reset del estado del mapa, no "cuatro pisos".
+
+Nuestra limpieza sí es CipSoft-style: cilindros 32×32×16, cursor x-rápido y
+restauración de tiles `Refresh`, con el ritmo calculado para 4.8 h. Detalle en
+`REFRESH.md`.
 
 ## 7. qué cambia en nuestro plan
 
