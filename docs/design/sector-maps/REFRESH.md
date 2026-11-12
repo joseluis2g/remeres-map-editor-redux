@@ -28,10 +28,22 @@ Evidencia en `tibia-game.tarball` y en el hilo de decompilación de OTLand:
   ciclo.
 
 La cifra de ~100 h de la decompilación es el bug del cursor inicial
-(`RefreshX/RefreshY` en `INT_MAX`), no el ciclo real. Tibia moderna hace 4
-floor resets por día (cada 6 h): son **4 resets, no 4 pisos**; "floor reset" es
-el reset del estado del mapa. No tengo el código moderno para confirmar si
-cambió el algoritmo.
+(`RefreshX/RefreshY` en `INT_MAX`), no el ciclo real.
+
+Sobre el retail moderno hay dos cosas:
+
+- TibiaWiki/TibiaQA describen el floor reset clásico: 4 veces por día, cada
+  6 h, por zonas, sin reset si hay jugadores cerca; algunas zonas nunca
+  resetean. Son **4 resets, no 4 pisos**; "floor reset" es el reset del estado
+  del mapa.
+- el anuncio oficial del 2019-09-16 cambió el modelo: desde entonces el
+  server save diario hace un map refresh de **todas las áreas excepto
+  ciudades y casas**, y las ciudades mantienen el mecanismo viejo. Citado
+  textualmente en `EVIDENCE-7.7.md`.
+
+O sea: el barrido continuo de cilindros es el 7.7; el retail 2019+ usa un
+refresh diario en el SS para casi todo. Nuestro código implementa el 7.7; el
+modo retail diario es una entrega aparte.
 
 ## 2. qué hacemos
 

@@ -139,7 +139,7 @@ Lectura:
 | ciclo completo | 2,304 / 8 = 288 min = 4.8 h (inferido) | cálculo |
 | primer sector tras boot | minutos | cursor `RefreshX/RefreshY` |
 | bug de la decompilación | cursor en `INT_MAX` → ~100 h hasta el primero | hilo OTLand |
-| Tibia moderna | 4 floor resets por día = cada 6 h (4 resets, no 4 pisos) | TibiaWiki |
+| Tibia moderna (retail) | daily map refresh at server save, cities/houses excluded; legacy city resets 4×/day | official news 2019-09-16 + TibiaWiki |
 
 ### qué es hecho y qué es inferencia
 
@@ -162,9 +162,64 @@ Inferencia:
 - el ciclo de 4.8 h es el cálculo con esos números, no un valor impreso por el
   servidor.
 
-Tibia moderna: la única fuente es TibiaWiki ("4 floor resets per day"). No
-tengo código del servidor moderno para verificar si el algoritmo cambió. "Floor
-reset" significa reset del estado del mapa, no "cuatro pisos".
+### evidencia moderna (retail)
+
+La evidencia más fuerte es un anuncio oficial de CipSoft del 2019-09-16
+(`tibia.com/news/?subtopic=newsarchive&id=5200`), citado textualmente por
+TibiaQA y Tibiopedia:
+
+> Tomorrow's server save will result in a map refresh which affects all areas
+> except cities and houses. Any items which are left on the ground will be
+> removed. This will from then on be a daily occurrence. Cities where refresh
+> mechanisms have existed previously will continue to function as before.
+
+Eso cambia el modelo: desde 2019 el retail hace **un refresh diario en el
+server save** para casi todo el mapa, salvo ciudades y casas; las ciudades
+mantienen los mecanismos viejos. No es el barrido continuo de cilindros del
+7.7 para todo el mundo.
+
+Evidencia de comunidad que lo confirma:
+
+- TibiaQA #95: el floor reset "clásico" ocurre 4 veces por día cada 6 h, en
+  zonas separadas, similar a respawns; no resetea si hay jugadores cerca; hay
+  lugares que sólo resetean en updates; después del server save siempre hay
+  reset; después del reset aparecen Daily Respawns. Feyrist resetea cada 30
+  min.
+- TibiaQA #9311: excepciones observadas al reset diario del SS: sewers de
+  Issavi, un spot de Edron, Hellspawns de Yalahar, partes de WOTE, Grim
+  Reapers y Pirates.
+- Reddit (r/TibiaMMO): "when floor reset happens, it occurs on each sector
+  separately, and prioritising those sectors that don't have players on".
+- Tibiantis (servidor old-school que reimplementa el 7.7), foro oficial:
+  "Map is divided on sectors, each sector has a size of 32x32 tiles... Cylinder
+  is a set of sectors of the same [x, y] coordinates but different floors...
+  Every minute 8 cylinders are refreshed... the interval is 4h48min
+  everywhere." Eso confirma el modelo de cilindro 32×32×16 y 8/min.
+- Tibiopedia (PL): el hilo "Map Refresh" cita el anuncio oficial; "Reset
+  podłogi" reporta que después del SS desaparece la basura.
+
+Conclusión: hay dos eras.
+
+- 7.7 (2006): barrido continuo de cilindros, 8/min, ~4.8 h por ciclo.
+- retail 2019+: refresh diario en el server save para todo menos ciudades y
+  casas; las ciudades conservan el mecanismo viejo de 4×/día; algunas zonas
+  quedan fuera por bugs/decisiones.
+
+Nuestro código implementa la era 7.7. Para la era retail falta un modo
+`daily_server_save` que dispare el reset de todas las áreas elegibles en el
+save diario y excluya ciudades/casas; hoy no está implementado.
+
+Fuentes modernas:
+
+- `https://www.tibia.com/news/?subtopic=newsarchive&id=5200` (2019-09-16;
+  bloquea fetch directo, el texto está citado en TibiaQA/Tibiopedia).
+- `https://www.tibiaqa.com/95/when-are-the-floor-resets-and-are-they-at-the-same-time-on-every-world`
+- `https://www.tibiaqa.com/9311/public-places-that-are-not-affected-by-the-daily-server-save-floor-reset`
+- `https://tibiantis.online/?page=viewtopic&id=215`
+- `https://tibiopedia.pl/forum/t/25838,Map-Refresh,1`
+- `https://tibiopedia.pl/forum/t/27530,Reset-podlogi,1`
+- `https://www.reddit.com/r/TibiaMMO/comments/x1zbr7/time_is_everything/`
+- `https://tibia.fandom.com/wiki/Floor_Reset`
 
 Nuestra limpieza sí es CipSoft-style: cilindros 32×32×16, cursor x-rápido y
 restauración de tiles `Refresh`, con el ritmo calculado para 4.8 h. Detalle en
